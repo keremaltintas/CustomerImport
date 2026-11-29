@@ -10,8 +10,11 @@ bir **.NET 9 Web API** projesidir.
 | **İşleme modeli** | Arka planda, kuyruk üzerinden (yükleme anında `202 Accepted`) |
 | **Mükerrer kayıt** | Dosya içinde ve veritabanında kontrol edilir, **eklenmez** |
 | **Hata raporu** | Satır numarası + hata açıklaması; API'den listelenir, CSV olarak indirilir |
+| **Güvenlik** | JWT ile giriş, rol bazlı yetki (Admin / User), PBKDF2 parola özeti |
+| **Arayüz** | Tarayıcıdan dosya yükleme, canlı ilerleme takibi, hata raporu indirme |
+| **Kurulum** | Visual Studio (F5) veya Docker (`docker compose up`) |
 | **Mimari** | Clean Architecture, OOP, SOLID |
-| **Teknolojiler** | .NET 9, ASP.NET Core Web API, EF Core 9, SQL Server, SqlBulkCopy, Swagger, xUnit |
+| **Teknolojiler** | .NET 9, ASP.NET Core Web API, EF Core 9 (migration'lı), SQL Server, SqlBulkCopy, JWT, Swagger, Docker, xUnit |
 
 ---
 
@@ -22,22 +25,26 @@ bir **.NET 9 Web API** projesidir.
 3. [Mimari](#3-mimari)
 4. [Klasör yapısı](#4-klasör-yapısı)
 5. [Katmanlar ve sınıflar](#5-katmanlar-ve-sınıflar)
-6. [Bir dosyanın yolculuğu (işleme akışı)](#6-bir-dosyanın-yolculuğu-i̇şleme-akışı)
+6. [Bir dosyanın yolculuğu (işleme akışı)](#6-bir-dosyanın-yolculuğu-işleme-akışı)
 7. [Veritabanı modeli](#7-veritabanı-modeli)
 8. [CSV formatı](#8-csv-formatı)
 9. [Validasyon kuralları](#9-validasyon-kuralları)
 10. [Mükerrer kayıt kontrolü](#10-mükerrer-kayıt-kontrolü)
 11. [İşlem durumları](#11-i̇şlem-durumları)
-12. [API uç noktaları (örnek istek ve yanıtlarla)](#12-api-uç-noktaları)
+12. [API uç noktaları](#12-api-uç-noktaları)
 13. [Hata yanıtları](#13-hata-yanıtları)
-14. [Kurulum ve çalıştırma](#14-kurulum-ve-çalıştırma)
-15. [Yapılandırma (appsettings.json)](#15-yapılandırma-appsettingsjson)
-16. [Yüksek hacim için alınan önlemler](#16-yüksek-hacim-için-alınan-önlemler)
-17. [Testler](#17-testler)
-18. [Örnek veri ve 1 milyon satırlık test](#18-örnek-veri-ve-1-milyon-satırlık-test)
-19. [Projeyi genişletme](#19-projeyi-genişletme)
-20. [Sık karşılaşılan sorunlar](#20-sık-karşılaşılan-sorunlar)
-21. [Git ve branch stratejisi](#21-git-ve-branch-stratejisi)
+14. [Kimlik doğrulama ve yetkilendirme](#14-kimlik-doğrulama-ve-yetkilendirme)
+15. [Web arayüzü](#15-web-arayüzü)
+16. [Kurulum ve çalıştırma](#16-kurulum-ve-çalıştırma)
+17. [Veritabanı ve migration'lar](#17-veritabanı-ve-migrationlar)
+18. [Yapılandırma (appsettings.json)](#18-yapılandırma-appsettingsjson)
+19. [Yüksek hacim için alınan önlemler](#19-yüksek-hacim-için-alınan-önlemler)
+20. [Performans testi](#20-performans-testi)
+21. [Testler](#21-testler)
+22. [Örnek veri ve 1 milyon satırlık test](#22-örnek-veri-ve-1-milyon-satırlık-test)
+23. [Projeyi genişletme](#23-projeyi-genişletme)
+24. [Sık karşılaşılan sorunlar](#24-sık-karşılaşılan-sorunlar)
+25. [Git ve branch stratejisi](#25-git-ve-branch-stratejisi)
 
 ---
 
@@ -55,6 +62,7 @@ halinde toplamaktadır. Bu proje:
 7. Hatalı kayıtları **satır numarası ve hata açıklamasıyla** ayrı bir tabloda saklar.
 8. Kullanıcının işlem durumunu **anlık olarak takip etmesini**, sonuç özetini görmesini ve
    hata raporunu **CSV olarak indirmesini** sağlar.
+9. Tüm işlemleri **kullanıcı girişi (JWT)** ile korur; bunları API'nin yanında bir **web arayüzünden** de yapmayı sağlar.
 
 ---
 
@@ -68,7 +76,11 @@ halinde toplamaktadır. Bu proje:
 | **SQL Server / LocalDB** | Merkezi müşteri veritabanı |
 | **SqlBulkCopy** (Microsoft.Data.SqlClient) | Binlerce kaydı tek seferde, hızlı yazma |
 | **System.Threading.Channels** | Bellek içi, thread-safe iş kuyruğu |
-| **BackgroundService** | Kuyruğu dinleyen arka plan işleyicisi |
+| **BackgroundService** | Kuyruğu dinleyen arka plan işleyicisi (harici kuyruk sunucusu gerekmez) |
+| **JWT Bearer** | Kimlik doğrulama; rol bazlı yetkilendirme |
+| **PBKDF2 (SHA-256)** | Parolaların güvenli şekilde özetlenmesi |
+| **HTML + CSS + JavaScript** | Harici kütüphanesiz web arayüzü (API tarafından sunulur) |
+| **Docker / docker-compose** | SQL Server + API'yi tek komutla çalıştırma |
 | **Swashbuckle (Swagger UI)** | XML yorumlarından üretilen etkileşimli API dokümanı |
 | **ProblemDetails (RFC 7807)** | Standart, Türkçe açıklamalı hata yanıtları |
 | **xUnit** | Birim ve uçtan uca testler |
@@ -113,7 +125,7 @@ Temel kural: **bağımlılıklar her zaman içe doğrudur.** İç katmanlar dı�
 | **Infrastructure** | Application arayüzlerini ve dış teknolojileri | Controller'ları |
 | **Api** | Hepsini (yalnızca bağımlılıkları birbirine bağlamak için) | – |
 
-Bu sayede örneğin kuyruk teknolojisi (RabbitMQ'ya geçmek gibi) veya veritabanı değiştiğinde
+Bu sayede örneğin dosya depolama yeri, kullanıcı kaynağı veya veritabanı değiştiğinde
 **iş kurallarına ve validasyon koduna dokunulmaz**; yalnızca Infrastructure katmanında yeni bir sınıf yazılır.
 
 ### Kullanılan OOP ve tasarım prensipleri
@@ -137,6 +149,7 @@ CustomerImport/
 ├── CustomerImport.slnx                  # Visual Studio çözüm dosyası
 ├── Directory.Build.props                # Tüm projelerin ortak ayarları (net9.0, nullable vb.)
 ├── global.json                          # Kullanılacak .NET SDK sürümü (9.0.x)
+├── docker-compose.yml                   # SQL Server + API
 ├── README.md
 │
 ├── src/
@@ -162,6 +175,7 @@ CustomerImport/
 │   │   │   ├── Persistence/             # ICustomerRepository, IImportJobRepository, IImportErrorRepository
 │   │   │   ├── Queue/IImportQueue.cs
 │   │   │   ├── Reporting/IErrorReportWriter.cs
+│   │   │   ├── Security/                # IUserStore, IPasswordHasher, ITokenService
 │   │   │   └── Storage/IFileStorage.cs
 │   │   ├── Common/                      # PagedResult, PageRequest, istisnalar
 │   │   ├── Dtos/                        # API'ye dönen veri modelleri
@@ -171,7 +185,8 @@ CustomerImport/
 │   │   │   ├── Upload/                  # Yüklenen dosyanın boyut/format kontrolü
 │   │   │   └── Validation/              # Validator + kurallar (Rules/)
 │   │   ├── Options/ImportOptions.cs     # Ayarlar
-│   │   ├── Services/                    # ImportJobService, CustomerQueryService
+│   │   ├── Security/Roles.cs            # Admin, User
+│   │   ├── Services/                    # ImportJobService, CustomerQueryService, AuthService
 │   │   └── DependencyInjection.cs
 │   │
 │   ├── CustomerImport.Infrastructure/   # ── TEKNİK DETAYLAR ──
@@ -180,9 +195,11 @@ CustomerImport/
 │   │   ├── Persistence/
 │   │   │   ├── AppDbContext.cs
 │   │   │   ├── Configurations/          # Tablo, kolon, indeks tanımları
+│   │   │   ├── Migrations/              # EF Core migration'ları (InitialCreate)
 │   │   │   ├── Repositories/            # Repository uygulamaları
 │   │   │   ├── SqlBulkWriter.cs         # SqlBulkCopy sarmalayıcı
-│   │   │   └── DatabaseInitializer.cs   # Açılışta veritabanı oluşturma
+│   │   │   └── DatabaseInitializer.cs   # Açılışta migration uygulama
+│   │   ├── Security/                    # JWT, PBKDF2 parola özeti, kullanıcı deposu
 │   │   ├── Queue/ChannelImportQueue.cs
 │   │   ├── Reporting/CsvErrorReportWriter.cs
 │   │   ├── Storage/LocalFileStorage.cs
@@ -190,19 +207,24 @@ CustomerImport/
 │   │
 │   └── CustomerImport.Api/              # ── SUNUM ──
 │       ├── Controllers/
+│       │   ├── AuthController.cs        # Giriş (JWT)
 │       │   ├── ImportsController.cs     # Dosya yükleme, takip, hata raporu
-│       │   └── CustomersController.cs   # Aktarılan müşteriler
+│       │   └── CustomersController.cs   # Aktarılan müşteriler (Admin)
 │       ├── ErrorHandling/GlobalExceptionHandler.cs
 │       ├── Properties/launchSettings.json
+│       ├── wwwroot/                     # Web arayüzü (index.html, css, js)
 │       ├── appsettings.json
 │       ├── CustomerImport.Api.http      # VS içinden istek göndermek için hazır örnekler
+│       ├── Dockerfile
 │       └── Program.cs
 │
 ├── tests/
 │   └── CustomerImport.Tests/            # xUnit testleri
 │
 ├── tools/
-│   └── CustomerImport.SampleGenerator/  # 1 milyon satırlık test CSV'si üretici
+│   ├── CustomerImport.SampleGenerator/  # 1 milyon satırlık test CSV'si üretici
+│   ├── CustomerImport.PasswordHashTool/ # Kullanıcı parolası için özet üretici
+│   └── performans-testi.ps1             # Uçtan uca performans ölçümü
 │
 └── samples/
     └── ornek-musteriler.csv             # Geçerli + hatalı + mükerrer örnek kayıtlar
@@ -268,6 +290,7 @@ böylece kullanıcıya net bir hata mesajı gösterilir.
 | `RecordValidationRule` (soyut) | Validasyon kurallarının ortak tabanı |
 | `Rules/*` | Her biri tek bir kontrolü yapan 8 kural sınıfı (bkz. [Validasyon kuralları](#9-validasyon-kuralları)) |
 | `ICustomerQueryService` | Aktarılan müşterilerin listelenmesi |
+| `IAuthService` / `AuthService` | Kullanıcı adı/parola doğrulama ve token üretimi |
 
 ### 5.3 Infrastructure katmanı
 
@@ -282,16 +305,22 @@ böylece kullanıcıya net bir hata mesajı gösterilir.
 | `ImportWorker` | `BackgroundService`; kuyruktan iş alıp `ImportProcessor`'ı çalıştırır |
 | `LocalFileStorage` | Yüklenen dosyaları `App_Data/uploads/yyyy/MM/dd/{guid}.csv` olarak saklar |
 | `CsvErrorReportWriter` | Hata raporunu Excel uyumlu CSV olarak üretir |
-| `DatabaseInitializer` | Açılışta veritabanını oluşturur veya migration'ları uygular |
+| `DatabaseInitializer` | Açılışta bekleyen migration'ları uygular, SQL Server hazır değilse tekrar dener |
+| `Migrations/*` | EF Core migration'ları ve model snapshot'ı |
+| `JwtTokenService` | HS256 imzalı JWT üretir |
+| `Pbkdf2PasswordHasher` | Parola özetleme ve doğrulama (sabit süreli karşılaştırma) |
+| `ConfigurationUserStore` | Kullanıcıları `appsettings.json → Security:Users`'dan okur |
 
 ### 5.4 Api katmanı
 
 | Sınıf | Görevi |
 |---|---|
-| `ImportsController` | Dosya yükleme ve aktarım takibi uç noktaları |
-| `CustomersController` | Müşteri sorgulama uç noktaları |
+| `AuthController` | Giriş ve oturum bilgisi uç noktaları |
+| `ImportsController` | Dosya yükleme ve aktarım takibi uç noktaları (giriş gerekir) |
+| `CustomersController` | Müşteri sorgulama uç noktaları (yalnızca Admin) |
+| `wwwroot/` | Web arayüzü (statik dosyalar) |
 | `GlobalExceptionHandler` | Tüm istisnaları Türkçe `ProblemDetails` yanıtına çevirir |
-| `Program.cs` | Katmanların bağlanması, istek boyutu sınırları, Swagger, veritabanı hazırlığı |
+| `Program.cs` | Katmanların bağlanması, istek boyutu sınırları, kimlik doğrulama, Swagger, web arayüzü, veritabanı hazırlığı |
 
 ---
 
@@ -332,6 +361,10 @@ böylece kullanıcıya net bir hata mesajı gösterilir.
      │  GET /api/imports/{id}/errors/export  (CSV)
 ```
 
+**Kuyruk nasıl çalışır?** Kuyruk, uygulamanın içinde çalışan bir `Channel<Guid>`'dır ve `ImportWorker`
+(`BackgroundService`) tarafından dinlenir. RabbitMQ gibi ayrı bir kuyruk sunucusu kurmaya gerek yoktur.
+Dosyalar yüklendikleri sırayla, tek tek işlenir.
+
 **Neden arka planda?** 1 milyon satırlık bir dosyanın işlenmesi dakikalar sürebilir. HTTP isteğini bu süre boyunca
 açık tutmak zaman aşımına, kaynak israfına ve kötü kullanıcı deneyimine yol açar. Bunun yerine istek hemen yanıtlanır;
 iş veritabanına `Pending` olarak kaydedilir ve kuyruğa alınır.
@@ -346,7 +379,8 @@ Aynı dosya tekrar yüklenirse daha önce aktarılmış kayıtlar mükerrer kont
 
 ## 7. Veritabanı modeli
 
-Veritabanı ilk çalıştırmada otomatik oluşturulur (`CustomerImportDb`).
+Veritabanı ilk çalıştırmada **EF Core migration'larıyla** otomatik oluşturulur (`CustomerImportDb`).
+Ayrıntılar: [Veritabanı ve migration'lar](#17-veritabanı-ve-migrationlar).
 
 ```
 ┌──────────────────────────┐        ┌──────────────────────────┐
@@ -525,24 +559,48 @@ Tüm uç noktalar XML yorumlarıyla açıklanmıştır. Uygulama çalışınca *
 (`https://localhost:7150/swagger`) her uç noktanın açıklaması, parametreleri ve yanıt örnekleri görülebilir
 ve doğrudan denenebilir. Enum değerleri JSON'da metin olarak döner (`"Pending"`, `"Duplicate"` vb.).
 
-| Metot | Uç nokta | Açıklama |
-|---|---|---|
-| `POST` | `/api/imports` | CSV yükle ve kuyruğa al |
-| `GET` | `/api/imports` | Yükleme geçmişi (sayfalı, filtreli) |
-| `GET` | `/api/imports/{id}` | İşlem durumu ve sayaçlar |
-| `GET` | `/api/imports/by-transaction/{transactionNumber}` | İşlem numarasıyla sorgulama |
-| `GET` | `/api/imports/{id}/summary` | Sonuç özeti |
-| `GET` | `/api/imports/{id}/errors` | Hatalı / mükerrer kayıtlar (sayfalı) |
-| `GET` | `/api/imports/{id}/errors/export` | Hata raporunu CSV olarak indir |
-| `GET` | `/api/customers` | Aktarılan müşteriler |
-| `GET` | `/api/customers/{customerNumber}` | Tek müşteri |
+> **Giriş gerekir.** `/api/auth/login` dışındaki tüm uç noktalar `Authorization: Bearer {token}` başlığı ister.
+> Swagger'da önce `POST /api/auth/login` ile token alın, sonra sağ üstteki **Authorize** düğmesine yapıştırın.
+
+| Metot | Uç nokta | Yetki | Açıklama |
+|---|---|---|---|
+| `POST` | `/api/auth/login` | Herkes | Giriş yap, JWT al |
+| `GET` | `/api/auth/me` | Giriş | Oturum bilgisi |
+| `POST` | `/api/imports` | Giriş | CSV yükle ve kuyruğa al |
+| `GET` | `/api/imports` | Giriş | Yükleme geçmişi (sayfalı, filtreli) |
+| `GET` | `/api/imports/{id}` | Giriş | İşlem durumu ve sayaçlar |
+| `GET` | `/api/imports/by-transaction/{transactionNumber}` | Giriş | İşlem numarasıyla sorgulama |
+| `GET` | `/api/imports/{id}/summary` | Giriş | Sonuç özeti |
+| `GET` | `/api/imports/{id}/errors` | Giriş | Hatalı / mükerrer kayıtlar (sayfalı) |
+| `GET` | `/api/imports/{id}/errors/export` | Giriş | Hata raporunu CSV olarak indir |
+| `GET` | `/api/customers` | Admin | Aktarılan müşteriler |
+| `GET` | `/api/customers/{customerNumber}` | Admin | Tek müşteri |
+
+### 12.0 `POST /api/auth/login` — Giriş
+
+```json
+{ "userName": "admin", "password": "Admin123!" }
+```
+
+**Yanıt — `200 OK`**
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "tokenType": "Bearer",
+  "expiresAt": "2026-11-29T17:45:00Z",
+  "userName": "admin",
+  "displayName": "Sistem Yöneticisi",
+  "role": "Admin"
+}
+```
+Hatalı bilgide `401` ve `"Kullanıcı adı veya parola hatalı."` döner.
 
 ### 12.1 `POST /api/imports` — Dosya yükleme
 
 `multipart/form-data` ile `file` alanında gönderilir.
 
 ```bash
-curl -F "file=@samples/ornek-musteriler.csv" https://localhost:7150/api/imports
+curl -H "Authorization: Bearer {token}" -F "file=@samples/ornek-musteriler.csv" https://localhost:7150/api/imports
 ```
 
 **Yanıt — `202 Accepted`** (`Location` başlığında işlem adresi döner)
@@ -714,6 +772,8 @@ Tüm hatalar **ProblemDetails (RFC 7807)** formatında ve Türkçe açıklamayla
 | HTTP kodu | Ne zaman? |
 |---|---|
 | `400 Bad Request` | Dosya boş, uzantı/içerik türü geçersiz, kolonlar eksik, boyut sınırı aşıldı |
+| `401 Unauthorized` | Token yok, süresi dolmuş veya kullanıcı adı/parola hatalı |
+| `403 Forbidden` | Rol yetkisiz (ör. `User` rolüyle müşteri listesine erişim) |
 | `404 Not Found` | İşlem veya müşteri bulunamadı |
 | `409 Conflict` | İş kuralı ihlali (ör. geçersiz durum geçişi) |
 | `413 Payload Too Large` | İstek sunucunun kabul ettiği boyutu aşıyor |
@@ -736,7 +796,80 @@ Tüm hatalar **ProblemDetails (RFC 7807)** formatında ve Türkçe açıklamayla
 
 ---
 
-## 14. Kurulum ve çalıştırma
+## 14. Kimlik doğrulama ve yetkilendirme
+
+Sistem **JWT (JSON Web Token)** ile korunur.
+
+1. Kullanıcı `POST /api/auth/login` ile kullanıcı adı ve parolasını gönderir.
+2. Bilgiler doğruysa 8 saat (ayarlanabilir) geçerli, imzalı bir **token** döner.
+3. Sonraki tüm isteklerde bu token `Authorization: Bearer {token}` başlığıyla gönderilir.
+
+### Roller
+
+| Rol | Yetkiler |
+|---|---|
+| **Admin** | Tüm aktarım işlemleri + merkezi müşteri verisinin görüntülenmesi (`/api/customers`) |
+| **User** | Dosya yükleme, aktarım takibi, hatalı kayıtlar ve hata raporu |
+
+Müşteri listesi T.C. kimlik numarası gibi kişisel veriler içerdiği için yalnızca **Admin** rolüne açıktır.
+
+### Varsayılan kullanıcılar (geliştirme ortamı)
+
+| Kullanıcı adı | Parola | Rol |
+|---|---|---|
+| `admin` | `Admin123!` | Admin |
+| `kullanici` | `Kullanici123!` | User |
+
+> ⚠️ Canlı ortama geçmeden önce bu parolaları ve `Security:Jwt:SigningKey` değerini mutlaka değiştirin.
+
+### Kullanıcı eklemek veya parola değiştirmek
+Kullanıcılar `appsettings.json → Security:Users` bölümünde tutulur. Parolalar düz metin olarak değil,
+**PBKDF2 (SHA-256, 100.000 tekrar, rastgele tuz)** özeti olarak saklanır. Yeni özet üretmek için:
+
+```powershell
+dotnet run --project tools/CustomerImport.PasswordHashTool -- "YeniParola123!"
+```
+
+Çıktıyı ilgili kullanıcının `PasswordHash` alanına yapıştırın:
+
+```json
+"Security": {
+  "Jwt": { "Issuer": "CustomerImport", "Audience": "CustomerImport.Clients", "SigningKey": "en-az-32-karakterlik-gizli-anahtar", "ExpiryMinutes": 480 },
+  "Users": [
+    { "UserName": "ayse", "DisplayName": "Ayşe Yılmaz", "Role": "User", "PasswordHash": "PBKDF2-SHA256$100000$...$..." }
+  ]
+}
+```
+
+### Güvenlik ayrıntıları
+- Kullanıcı bulunamasa bile parola doğrulaması yapılır; yanıt süresinden kullanıcı adının var olup olmadığı anlaşılamaz.
+- Parola özetleri sabit süreli karşılaştırılır (`CryptographicOperations.FixedTimeEquals`).
+- Token; yayıncı (issuer), hedef (audience), imza ve süre bakımından doğrulanır.
+- Başarısız giriş denemeleri loglanır.
+
+---
+
+## 15. Web arayüzü
+
+Uygulama çalışınca ana adres (`https://localhost:7150/`) doğrudan **web arayüzünü** açar.
+Arayüz API projesinin `wwwroot` klasöründedir ve harici bir kütüphane kullanmaz.
+
+| Ekran | Özellikler |
+|---|---|
+| **Giriş** | Kullanıcı adı / parola ile giriş; oturum tarayıcı sekmesi kapanana kadar korunur |
+| **Dosya yükle** | Sürükle-bırak veya dosya seçme, yükleme yüzdesi, işlem numarası |
+| **Genel durum** | Toplam / işlenen / tamamlanan / başarısız dosya sayıları |
+| **Yükleme geçmişi** | Durum filtresi, ilerleme çubuğu, sayaçlar, süre. İşlenen dosya varken **her 3 saniyede otomatik yenilenir** |
+| **İşlem detayı** | Satıra tıklayınca: başarı/hata/mükerrer oranları, hız (kayıt/sn), hata türü dağılımı, özet metni |
+| **Hatalı kayıtlar** | Satır no, hata türü, açıklama, ham veri; türe göre filtre ve sayfalama |
+| **Hata raporu** | Tek tıkla CSV indirme (Excel uyumlu) |
+| **Müşteriler** | (Yalnızca Admin) müşteri no, T.C. kimlik no, e-posta, ad/soyad ile arama |
+
+Swagger'a arayüzün sağ üstündeki **API dokümanı** bağlantısından ulaşabilirsiniz.
+
+---
+
+## 16. Kurulum ve çalıştırma
 
 ### Gereksinimler
 - **Visual Studio 2022 (17.14 veya üzeri)** — *ASP.NET and web development* iş yükü
@@ -753,10 +886,13 @@ Tüm hatalar **ProblemDetails (RFC 7807)** formatında ve Türkçe açıklamayla
      "DefaultConnection": "Server=(localdb)\\MSSQLLocalDB;Database=CustomerImportDb;Trusted_Connection=True;TrustServerCertificate=True"
    }
    ```
-5. **F5** ile çalıştırın. Veritabanı ilk açılışta otomatik oluşturulur.
-6. Tarayıcıda **Swagger UI** açılır: `https://localhost:7150/swagger`
-7. Swagger'da `POST /api/imports` → *Try it out* → `samples/ornek-musteriler.csv` dosyasını seçin → *Execute*.
-8. Dönen `importJobId` ile `GET /api/imports/{id}/summary` çağırarak sonucu görün.
+5. **F5** ile çalıştırın. Veritabanı ilk açılışta migration'larla otomatik oluşturulur.
+6. Tarayıcıda **web arayüzü** açılır: `https://localhost:7150/` → `admin` / `Admin123!` ile giriş yapın.
+7. `samples/ornek-musteriler.csv` dosyasını yükleme alanına sürükleyin.
+8. Geçmiş listesinde dosyaya tıklayarak özeti ve hatalı kayıtları görün, hata raporunu indirin.
+
+API'yi doğrudan denemek için Swagger: `https://localhost:7150/swagger`
+(önce `POST /api/auth/login` → token'ı **Authorize** düğmesine yapıştırın).
 
 ### Terminalden çalıştırma
 ```powershell
@@ -764,20 +900,55 @@ dotnet run --project src/CustomerImport.Api
 dotnet test
 ```
 
-### Migration ile çalışmak (opsiyonel)
-Uygulama, projede migration yoksa şemayı modelden oluşturur (`EnsureCreated`).
-Şema değişikliklerini sürümlemek isterseniz *Package Manager Console*'da
-(*Default project*: `CustomerImport.Infrastructure`):
+### Docker ile çalıştırma
+Bilgisayarda .NET veya SQL Server kurulu olmasa bile [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+ile tüm sistem tek komutla çalışır:
+
 ```powershell
-Add-Migration InitialCreate -StartupProject CustomerImport.Api
-Update-Database -StartupProject CustomerImport.Api
+docker compose up -d --build
 ```
-Migration eklendikten sonra uygulama açılışta otomatik olarak `Migrate()` kullanır.
-(Daha önce `EnsureCreated` ile oluşmuş veritabanını silip yeniden oluşturun.)
+
+| Adres | Açıklama |
+|---|---|
+| `http://localhost:8080` | Web arayüzü |
+| `http://localhost:8080/swagger` | Swagger |
+| `localhost,1433` | SQL Server (kullanıcı `sa`) |
+
+- `sqlserver` konteyneri hazır olana kadar API başlamaz (healthcheck). API de bağlantıyı birkaç kez tekrar dener.
+- Veritabanı (`sqldata`) ve yüklenen dosyalar (`uploads`) kalıcı volume'larda tutulur.
+- Parola ve JWT anahtarını değiştirmek için proje klasöründe bir `.env` dosyası oluşturun:
+  ```
+  SA_PASSWORD=GucluBirParola!2026
+  JWT_SIGNING_KEY=en-az-32-karakterlik-rastgele-bir-anahtar-yazin
+  ```
+- Durdurmak: `docker compose down` · Verilerle birlikte silmek: `docker compose down -v`
 
 ---
 
-## 15. Yapılandırma (appsettings.json)
+## 17. Veritabanı ve migration'lar
+
+Şema **EF Core migration'larıyla** yönetilir (`src/CustomerImport.Infrastructure/Persistence/Migrations`).
+
+- Uygulama açılışında bekleyen migration'lar **otomatik uygulanır** (`Database:AutoMigrate`).
+- Veritabanı yoksa oluşturulur.
+- Projenin eski bir sürümüyle (migration'sız) oluşturulmuş bir veritabanı varsa tablolar silinmez;
+  ilk migration uygulanmış olarak işaretlenir.
+- SQL Server henüz hazır değilse açılışta 10 kez, 5'er saniye arayla tekrar denenir.
+
+**Model değiştiğinde yeni migration eklemek** (*Package Manager Console*, *Default project*: `CustomerImport.Infrastructure`):
+```powershell
+Add-Migration YeniDegisiklik -StartupProject CustomerImport.Api
+```
+veya terminalden:
+```powershell
+dotnet tool install --global dotnet-ef
+dotnet ef migrations add YeniDegisiklik --project src/CustomerImport.Infrastructure --startup-project src/CustomerImport.Api
+```
+Uygulama bir sonraki açılışta yeni migration'ı kendisi uygular.
+
+---
+
+## 18. Yapılandırma (appsettings.json)
 
 ```json
 {
@@ -789,7 +960,11 @@ Migration eklendikten sonra uygulama açılışta otomatik olarak `Migrate()` ku
     "BatchSize": 5000,
     "AllowedExtensions": [ ".csv" ]
   },
-  "FileStorage": { "RootPath": "App_Data/uploads" }
+  "FileStorage": { "RootPath": "App_Data/uploads" },
+  "Security": {
+    "Jwt": { "Issuer": "CustomerImport", "Audience": "CustomerImport.Clients", "SigningKey": "...", "ExpiryMinutes": 480 },
+    "Users": [ { "UserName": "admin", "DisplayName": "...", "Role": "Admin", "PasswordHash": "PBKDF2-SHA256$..." } ]
+  }
 }
 ```
 
@@ -803,10 +978,15 @@ Migration eklendikten sonra uygulama açılışta otomatik olarak `Migrate()` ku
 | `Import:AllowedExtensions` | `.csv` | İzin verilen uzantılar |
 | `Import:AllowedContentTypes` | `text/csv`, `application/vnd.ms-excel`, … | İzin verilen içerik türleri |
 | `FileStorage:RootPath` | `App_Data/uploads` | Yüklenen dosyaların saklandığı klasör |
+| `Security:Jwt:SigningKey` | (geliştirme anahtarı) | Token imzalama anahtarı, **en az 32 karakter**. Canlıda mutlaka değiştirin |
+| `Security:Jwt:ExpiryMinutes` | 480 | Token geçerlilik süresi (dakika) |
+| `Security:Users` | admin, kullanici | Giriş yapabilecek kullanıcılar (bkz. [Kimlik doğrulama](#14-kimlik-doğrulama-ve-yetkilendirme)) |
+
+Her ayar ortam değişkeniyle ezilebilir (ör. `Security__Jwt__SigningKey`, `ConnectionStrings__DefaultConnection`).
 
 ---
 
-## 16. Yüksek hacim için alınan önlemler
+## 19. Yüksek hacim için alınan önlemler
 
 | Önlem | Neden? |
 |---|---|
@@ -823,7 +1003,38 @@ Migration eklendikten sonra uygulama açılışta otomatik olarak `Migrate()` ku
 
 ---
 
-## 17. Testler
+## 20. Performans testi
+
+`tools/performans-testi.ps1` script'i uçtan uca ölçüm yapar:
+
+1. 1 milyon satırlık test CSV'si üretir (`%5` hatalı/mükerrer satır içerir; dosya zaten varsa tekrar üretmez).
+2. API'ye giriş yapar ve dosyayı yükler.
+3. İşlem bitene kadar ilerlemeyi gösterir.
+4. Yükleme süresi, işleme süresi, saniyedeki kayıt sayısı ve sonuç sayaçlarını raporlar.
+
+API çalışırken Visual Studio'da **View > Terminal** açıp:
+
+```powershell
+.\tools\performans-testi.ps1                                  # Visual Studio (https://localhost:7150)
+.\tools\performans-testi.ps1 -BaseUrl http://localhost:8080   # Docker
+.\tools\performans-testi.ps1 -Rows 100000                     # daha küçük deneme
+```
+
+> Script çalışmazsa önce şu komutu verin: `Set-ExecutionPolicy -Scope Process Bypass`
+
+**Ölçüm sonuçları** (kendi bilgisayarınızda ölçüp bu tabloya ekleyebilirsiniz):
+
+| Satır | Dosya boyutu | Ortam | İşleme süresi | Hız (kayıt/sn) |
+|---|---|---|---|---|
+| 1.000.000 | ≈120 MB | Visual Studio + LocalDB | – | – |
+| 1.000.000 | ≈120 MB | Docker (SQL Server 2022) | – | – |
+
+> Aynı dosya ikinci kez yüklenirse tüm kayıtlar mükerrer sayılır. Temiz ölçüm için veritabanını sıfırlayın
+> (LocalDB: SQL Server Object Explorer'dan `CustomerImportDb`'yi silin · Docker: `docker compose down -v`).
+
+---
+
+## 21. Testler
 
 `tests/CustomerImport.Tests` projesi xUnit ile yazılmıştır. Visual Studio'da **Test > Test Explorer > Run All**
 (veya `dotnet test`).
@@ -834,6 +1045,9 @@ Migration eklendikten sonra uygulama açılışta otomatik olarak `Migrate()` ku
 | `ImportJobTests` | Durum geçişleri, nihai durumun belirlenmesi, işlem numarasının benzersizliği |
 | `CustomerRecordValidatorTests` | Zorunlu alanlar, e-posta, telefon normalizasyonu, tarih kuralları, çoklu hata |
 | `StreamingCsvReaderTests` | Ayraç algılama, tırnaklı alanlar, çok satırlı alanlar, BOM, bozuk satır, satır numaraları |
+| `Pbkdf2PasswordHasherTests` | Parola özeti üretme/doğrulama, geçersiz özet biçimleri |
+| `JwtTokenServiceTests` | Token üretimi ve doğrulanması, rol bilgisi, kısa anahtarın reddedilmesi |
+| `AuthServiceTests` | Doğru/yanlış kullanıcı adı ve parola ile giriş |
 | `ImportProcessorTests` | **Uçtan uca:** hatalı/mükerrer ayrıştırma, veritabanı mükerrer kontrolü, partiler arası mükerrer kontrolü, eksik kolon, satır sınırı, tekrar işleme koruması |
 
 `ImportProcessorTests` gerçek veritabanı yerine **in-memory sahte repository'ler** kullanır
@@ -842,7 +1056,7 @@ işleme motoru, veritabanı olmadan test edilebilir.
 
 ---
 
-## 18. Örnek veri ve 1 milyon satırlık test
+## 22. Örnek veri ve 1 milyon satırlık test
 
 ### Küçük örnek dosya
 `samples/ornek-musteriler.csv` — 14 satırlık, her senaryoyu içeren örnek:
@@ -879,7 +1093,7 @@ dotnet run --project tools/CustomerImport.SampleGenerator -c Release -- 1000000 
 
 ---
 
-## 19. Projeyi genişletme
+## 23. Projeyi genişletme
 
 ### Yeni bir validasyon kuralı eklemek
 1. `src/CustomerImport.Application/Import/Validation/Rules/` altına yeni bir sınıf ekleyin:
@@ -903,17 +1117,16 @@ dotnet run --project tools/CustomerImport.SampleGenerator -c Release -- 1000000 
 Check(record.Phone, CustomerCsvSchema.Phone, "Telefon", context);
 ```
 
-### RabbitMQ / Azure Service Bus'a geçmek
-Birden fazla API sunucusu çalıştırılacaksa bellek içi kuyruk yeterli olmaz.
-`IImportQueue` arayüzünü uygulayan yeni bir sınıf yazıp `Infrastructure/DependencyInjection.cs` içinde
-`ChannelImportQueue` yerine kaydetmek yeterlidir. Application katmanı değişmez.
+### Kullanıcıları veritabanından okumak
+`IUserStore` arayüzünü uygulayan bir `DatabaseUserStore` sınıfı yazıp `Infrastructure/DependencyInjection.cs`
+içinde `ConfigurationUserStore` yerine kaydetmek yeterlidir. Giriş ve token kodu değişmez.
 
 ### Dosyaları bulutta saklamak
 Aynı şekilde `IFileStorage` arayüzünü uygulayan bir `AzureBlobFileStorage` / `S3FileStorage` sınıfı yazılabilir.
 
 ---
 
-## 20. Sık karşılaşılan sorunlar
+## 24. Sık karşılaşılan sorunlar
 
 | Sorun | Çözüm |
 |---|---|
@@ -923,11 +1136,15 @@ Aynı şekilde `IFileStorage` arayüzünü uygulayan bir `AzureBlobFileStorage` 
 | **Tarayıcıda sertifika uyarısı** | İlk çalıştırmada çıkan "ASP.NET Core SSL sertifikasına güvenilsin mi?" sorusuna *Evet* deyin veya `dotnet dev-certs https --trust` çalıştırın. |
 | **Büyük dosya yüklenirken `413` hatası** | `Import:MaxFileSizeBytes` değerini artırın. IIS üzerinde çalıştırılıyorsa `web.config` içindeki `maxAllowedContentLength` da artırılmalıdır. |
 | **Excel'de hata raporunda Türkçe karakterler bozuk** | Rapor UTF-8 BOM ile üretilir; dosyayı çift tıklayarak açın. *Veri > Metinden* ile açıyorsanız kodlamayı *UTF-8* seçin. |
+| **`401 Unauthorized`** | Giriş yapılmamış veya token süresi dolmuş. Arayüzde tekrar giriş yapın; Swagger'da yeni token alıp **Authorize**'a yapıştırın. |
+| **`403 Forbidden`** | `User` rolü müşteri listesine erişemez; `admin` ile giriş yapın. |
+| **Docker'da API açılmıyor** | `docker compose logs api` ile logları inceleyin. SQL Server'ın ilk açılışı 30-60 sn sürebilir. |
+| **Performans script'i "running scripts is disabled" hatası veriyor** | Önce `Set-ExecutionPolicy -Scope Process Bypass` çalıştırın. |
 | **İş `Processing`'de takılı kaldı** | Uygulama işlem sırasında kapatılmış olabilir. Uygulama yeniden başlatıldığında bu iş otomatik olarak `Failed` yapılır; dosyayı tekrar yükleyin. |
 
 ---
 
-## 21. Git ve branch stratejisi
+## 25. Git ve branch stratejisi
 
 | Branch | Amaç |
 |---|---|
@@ -937,6 +1154,11 @@ Aynı şekilde `IFileStorage` arayüzünü uygulayan bir `AzureBlobFileStorage` 
 Commit mesajları Türkçe yazılır ve her geliştirme aşaması ayrı bir commit'tir:
 
 ```
+* Performans testi script'i ve README güncellemesi
+* Docker desteği eklendi
+* Web arayüzü eklendi
+* JWT kimlik doğrulama ve rol bazlı yetkilendirme eklendi
+* EF Core migration'ları eklendi
 * Detaylı README dokümantasyonu eklendi
 * Proje .NET 9'a taşındı: Visual Studio 2022 uyumluluğu
 * Başlangıç projesi düzeltildi: API projesi çözümde ilk sıraya alındı
