@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Serialization;
 using CustomerImport.Api.ErrorHandling;
 using CustomerImport.Application;
@@ -5,7 +6,7 @@ using CustomerImport.Application.Options;
 using CustomerImport.Infrastructure;
 using CustomerImport.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.Features;
-using Scalar.AspNetCore;
+using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,19 +29,26 @@ builder.Services
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
-// --- OpenAPI: controller'lardaki XML yorumları endpoint açıklaması olarak dokümana eklenir ---
-builder.Services.AddOpenApi("v1", options =>
+// --- Swagger (OpenAPI): controller ve DTO'lardaki XML yorumları endpoint açıklaması olarak dokümana eklenir ---
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
 {
-    options.AddDocumentTransformer((document, _, _) =>
+    options.SwaggerDoc("v1", new OpenApiInfo
     {
-        document.Info ??= new();
-        document.Info.Title = "Müşteri Veri Aktarım API";
-        document.Info.Version = "v1";
-        document.Info.Description =
+        Title = "Müşteri Veri Aktarım API",
+        Version = "v1",
+        Description =
             "CSV dosyalarındaki müşteri kayıtlarını doğrulayarak merkezi müşteri veritabanına aktaran servis. " +
-            "Dosyalar arka planda kuyruk üzerinden işlenir; hatalı ve mükerrer kayıtlar ayrıştırılarak raporlanır.";
-        return Task.CompletedTask;
+            "Dosyalar arka planda kuyruk üzerinden işlenir; hatalı ve mükerrer kayıtlar ayrıştırılarak raporlanır."
     });
+
+    // Api ve Application projelerinin XML dokümantasyon dosyaları
+    foreach (var assembly in new[] { Assembly.GetExecutingAssembly(), typeof(ImportOptions).Assembly })
+    {
+        var xmlPath = Path.Combine(AppContext.BaseDirectory, $"{assembly.GetName().Name}.xml");
+        if (File.Exists(xmlPath))
+            options.IncludeXmlComments(xmlPath, includeControllerXmlComments: true);
+    }
 });
 
 var app = builder.Build();
@@ -48,15 +56,16 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-app.MapOpenApi();                    // /openapi/v1.json
-app.MapScalarApiReference(options => // /scalar  (etkileşimli API dokümanı)
+app.UseSwagger();                    // /swagger/v1/swagger.json
+app.UseSwaggerUI(options =>          // /swagger  (etkileşimli API dokümanı)
 {
-    options.WithTitle("Müşteri Veri Aktarım API");
+    options.SwaggerEndpoint("/swagger/v1/swagger.json", "Müşteri Veri Aktarım API v1");
+    options.DocumentTitle = "Müşteri Veri Aktarım API";
 });
 
 app.UseHttpsRedirection();
 app.MapControllers();
-app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();
+app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
 await app.Services.InitializeDatabaseAsync(app.Configuration);
 await app.RunAsync();

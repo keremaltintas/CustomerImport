@@ -2,7 +2,7 @@
 
   <!--
     Sunum (Presentation) katmanı: REST API uç noktaları, hata yönetimi ve uygulama başlangıcı.
-    XML yorumları OpenAPI dokümanına endpoint açıklaması olarak aktarılır.
+    XML yorumları Swagger (OpenAPI) dokümanına endpoint açıklaması olarak aktarılır.
   -->
   <PropertyGroup>
     <RootNamespace>CustomerImport.Api</RootNamespace>
@@ -17,9 +17,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.*" />
-    <PackageReference Include="Scalar.AspNetCore" Version="2.*" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.*">
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="7.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.*">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

@@ -1,7 +1,7 @@
 # Müşteri Veri Aktarım Sistemi (CustomerImport)
 
 Farklı kaynaklardan gelen müşteri verilerini **CSV dosyaları** üzerinden alıp iş kurallarına göre doğrulayan,
-hatalı ve mükerrer kayıtları ayrıştıran, geçerli kayıtları merkezi müşteri veritabanına aktaran **.NET 10 Web API** projesi.
+hatalı ve mükerrer kayıtları ayrıştıran, geçerli kayıtları merkezi müşteri veritabanına aktaran **.NET 9 Web API** projesi.
 
 - Tek dosyada **1.000.000 satıra** kadar veri işleyecek şekilde tasarlanmıştır.
 - Dosyalar **arka planda kuyruk** üzerinden işlenir; yükleme anında `202 Accepted` döner.
@@ -48,7 +48,7 @@ Proje **Clean Architecture** prensiplerine göre katmanlara ayrılmıştır. Ba�
 | `src/CustomerImport.Domain` | `Customer`, `ImportJob`, `ImportError` varlıkları; durum geçişleri; T.C. kimlik algoritması; işlem numarası üretimi. Hiçbir pakete bağımlı değildir. |
 | `src/CustomerImport.Application` | `IImportJobService`, `IImportProcessor` gibi kullanım senaryoları; repository/kuyruk/depolama arayüzleri; kural tabanlı validasyon (`RecordValidationRule` türevleri). |
 | `src/CustomerImport.Infrastructure` | Arayüzlerin somut uygulamaları: `AppDbContext`, repository'ler, `SqlBulkWriter`, `StreamingCsvReader`, `ChannelImportQueue`, `ImportWorker`, `LocalFileStorage`, `CsvErrorReportWriter`. |
-| `src/CustomerImport.Api` | REST uç noktaları (XML yorumlarıyla açıklamalı), `GlobalExceptionHandler`, OpenAPI + Scalar arayüzü. |
+| `src/CustomerImport.Api` | REST uç noktaları (XML yorumlarıyla açıklamalı), `GlobalExceptionHandler`, Swagger (OpenAPI) arayüzü. |
 | `tests/CustomerImport.Tests` | xUnit birim ve uçtan uca (in-memory) testler. |
 | `tools/CustomerImport.SampleGenerator` | 1 milyon satırlık test CSV'si üreten konsol uygulaması. |
 
@@ -87,8 +87,8 @@ Completed / PartiallyCompleted / Failed
 ## Kurulum ve çalıştırma (Visual Studio)
 
 **Gereksinimler**
-- **Visual Studio 2026** (veya .NET 10 destekli Visual Studio 2022 17.14+) — *ASP.NET and web development* iş yükü
-- **.NET 10 SDK**
+- **Visual Studio 2022 17.14+** — *ASP.NET and web development* iş yükü
+- **.NET 9 SDK** (9.0.300 veya üzeri; `global.json` bilgisayardaki en güncel 9.0.x SDK'sını seçer)
 - **SQL Server LocalDB** (Visual Studio ile birlikte gelir) veya herhangi bir SQL Server
 
 **Adımlar**
@@ -101,8 +101,9 @@ Completed / PartiallyCompleted / Failed
    }
    ```
 4. **F5** ile çalıştırın. Veritabanı ilk açılışta otomatik oluşturulur (`Database:AutoMigrate`).
-5. Tarayıcıda **Scalar API arayüzü** açılır: `https://localhost:7150/scalar`
-   OpenAPI dokümanı: `https://localhost:7150/openapi/v1.json`
+5. Tarayıcıda **Swagger UI** açılır: `https://localhost:7150/swagger`
+   OpenAPI dokümanı: `https://localhost:7150/swagger/v1/swagger.json`
+   (İlk çalıştırmada HTTPS geliştirme sertifikasına güvenmeniz istenirse *Evet* deyin.)
 6. `src/CustomerImport.Api/CustomerImport.Api.http` dosyasındaki hazır isteklerle API'yi doğrudan Visual Studio'dan deneyebilirsiniz.
 
 **Migration ile çalışmak (opsiyonel)**
@@ -129,7 +130,7 @@ Migration eklendikten sonra uygulama açılışta `Migrate()` kullanır. (Daha �
 
 ## API uç noktaları
 
-Tüm uç noktalar XML yorumlarıyla açıklanmıştır ve Scalar arayüzünde ayrıntılı olarak görüntülenir.
+Tüm uç noktalar XML yorumlarıyla açıklanmıştır ve Swagger arayüzünde ayrıntılı olarak görüntülenir.
 
 | Metot | Uç nokta | Açıklama |
 |---|---|---|
