@@ -8,5 +8,6 @@
   <Folder Name="/src/">
     <Project Path="src/CustomerImport.Domain/CustomerImport.Domain.csproj" />
     <Project Path="src/CustomerImport.Application/CustomerImport.Application.csproj" />
+    <Project Path="src/CustomerImport.Infrastructure/CustomerImport.Infrastructure.csproj" />
   </Folder>
 </Solution>

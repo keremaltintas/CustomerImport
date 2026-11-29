@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Infrastructure katmanı: Application katmanındaki arayüzlerin somut uygulamaları
+    (EF Core + SQL Server, SqlBulkCopy, dosya sistemi, bellek içi kuyruk, arka plan worker'ı).
+  -->
+  <PropertyGroup>
+    <RootNamespace>CustomerImport.Infrastructure</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CustomerImport.Application\CustomerImport.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.*" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CustomerImport.Tests" />
+  </ItemGroup>
+
+</Project>
