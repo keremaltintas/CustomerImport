@@ -2,9 +2,8 @@
 #   docker compose up -d --build
 # Arayüz: http://localhost:8080      Swagger: http://localhost:8080/swagger
 #
-# Parola ve anahtarları değiştirmek için bu klasörde bir .env dosyası oluşturun:
-#   SA_PASSWORD=...
-#   JWT_SIGNING_KEY=... (en az 32 karakter)
+# Bu dosya GELİŞTİRME içindir (deneme kullanıcıları: admin / Admin123!, kullanici / Kullanici123!).
+# Canlı ortam için docker-compose.prod.yml ile birlikte çalıştırın (README → Canlı ortam ayarları).
 
 services:
   sqlserver:
@@ -34,7 +33,9 @@ services:
       sqlserver:
         condition: service_healthy
     environment:
-      ASPNETCORE_ENVIRONMENT: "Production"
+      # Geliştirme: appsettings.Development.json'daki deneme kullanıcıları (admin / kullanici) yüklenir.
+      # Canlı ortam için: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+      ASPNETCORE_ENVIRONMENT: "Development"
       ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=CustomerImportDb;User Id=sa;Password=${SA_PASSWORD:-CustomerImport!2026};TrustServerCertificate=True"
       Security__Jwt__SigningKey: "${JWT_SIGNING_KEY:-docker-gelistirme-anahtari-en-az-32-karakter-olmali}"
       FileStorage__RootPath: "/data/uploads"

@@ -1,0 +1,21 @@
+# CANLI ORTAM ayarları. docker-compose.yml'nin üzerine uygulanır:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Aynı klasörde bir .env dosyası gereklidir (örnek: .env.example). Eksik değer varsa compose başlamaz.
+# Not: PBKDF2 özetleri "$" içerdiği için .env'de tek tırnak içinde yazılmalıdır.
+
+services:
+  sqlserver:
+    environment:
+      MSSQL_SA_PASSWORD: "${SA_PASSWORD:?SA_PASSWORD .env dosyasında tanımlanmalı}"
+      MSSQL_PID: "Express"
+
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=CustomerImportDb;User Id=sa;Password=${SA_PASSWORD:?SA_PASSWORD .env dosyasında tanımlanmalı};TrustServerCertificate=True"
+      Security__Jwt__SigningKey: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY .env dosyasında tanımlanmalı (en az 32 karakter)}"
+      Security__Users__0__UserName: "${ADMIN_USERNAME:-admin}"
+      Security__Users__0__DisplayName: "Sistem Yöneticisi"
+      Security__Users__0__Role: "Admin"
+      Security__Users__0__PasswordHash: "${ADMIN_PASSWORD_HASH:?ADMIN_PASSWORD_HASH .env dosyasında tanımlanmalı}"

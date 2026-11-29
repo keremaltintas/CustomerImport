@@ -72,6 +72,8 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
 
 // Web arayüzü (wwwroot/index.html): giriş, dosya yükleme, canlı takip, hata raporu
 app.UseDefaultFiles();

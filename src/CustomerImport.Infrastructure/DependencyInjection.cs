@@ -17,6 +17,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace CustomerImport.Infrastructure;
 
@@ -61,10 +62,11 @@ public static class DependencyInjection
 
     private static void AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
-        var section = configuration.GetSection(SecurityOptions.SectionName);
-        services.Configure<SecurityOptions>(section);
-
-        var jwt = (section.Get<SecurityOptions>() ?? new SecurityOptions()).Jwt;
+        // Ayarlar açılışta doğrulanır; eksik/hatalı ayarla uygulama başlamaz.
+        services.AddOptions<SecurityOptions>()
+            .Bind(configuration.GetSection(SecurityOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<SecurityOptions>, SecurityOptionsValidator>();
 
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IUserStore, ConfigurationUserStore>();
@@ -72,10 +74,14 @@ public static class DependencyInjection
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer(options =>
+            .AddJwtBearer();
+
+        // Doğrulama parametreleri, doğrulanmış SecurityOptions'tan çalışma anında okunur.
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<SecurityOptions>>((options, security) =>
             {
                 options.MapInboundClaims = false; // "role", "name" taleplerini olduğu gibi kullan
-                options.TokenValidationParameters = JwtTokenService.CreateValidationParameters(jwt);
+                options.TokenValidationParameters = JwtTokenService.CreateValidationParameters(security.Value.Jwt);
             });
 
         services.AddAuthorization();

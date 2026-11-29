@@ -107,3 +107,64 @@ public sealed class AuthServiceTests
     public void Hatali_bilgilerle_giris_reddedilir(string userName, string password)
         => Assert.Throws<UnauthorizedException>(() => CreateService().Login(new LoginRequest(userName, password)));
 }
+
+public sealed class SecurityOptionsValidatorTests
+{
+    private sealed class FakeEnvironment(string name) : Microsoft.Extensions.Hosting.IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = name;
+        public string ApplicationName { get; set; } = "Test";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = null!;
+    }
+
+    private static readonly string ValidHash = new Pbkdf2PasswordHasher().Hash("Gizli123!");
+
+    private static SecurityOptions ValidOptions(string? key = null) => new()
+    {
+        Jwt = new JwtOptions { SigningKey = key ?? new string('k', 40) },
+        Users = [new UserOptions { UserName = "admin", Role = "Admin", PasswordHash = ValidHash }]
+    };
+
+    private static Microsoft.Extensions.Options.ValidateOptionsResult Validate(SecurityOptions options, string environment = "Production")
+        => new SecurityOptionsValidator(new FakeEnvironment(environment)).Validate(null, options);
+
+    [Fact]
+    public void Gecerli_ayarlar_kabul_edilir()
+        => Assert.True(Validate(ValidOptions()).Succeeded);
+
+    [Fact]
+    public void Gelistirme_anahtari_canli_ortamda_reddedilir_gelistirmede_kabul_edilir()
+    {
+        var options = ValidOptions(SecurityOptionsValidator.DevelopmentSigningKey);
+
+        Assert.True(Validate(options).Failed);
+        Assert.True(Validate(options, "Development").Succeeded);
+    }
+
+    [Fact]
+    public void Kisa_anahtar_reddedilir()
+        => Assert.Contains("en az 32", Validate(ValidOptions("kisa-anahtar")).FailureMessage);
+
+    [Fact]
+    public void Kullanici_yoksa_reddedilir()
+    {
+        var options = ValidOptions();
+        options.Users.Clear();
+        Assert.Contains("en az bir kullanıcı", Validate(options).FailureMessage);
+    }
+
+    [Fact]
+    public void Gecersiz_rol_duz_parola_ve_tekrarlanan_kullanici_reddedilir()
+    {
+        var options = ValidOptions();
+        options.Users.Add(new UserOptions { UserName = "ADMIN", Role = "SuperUser", PasswordHash = "Admin123!" });
+
+        var result = Validate(options);
+
+        Assert.True(result.Failed);
+        Assert.Contains("Role 'SuperUser' geçersiz", result.FailureMessage);
+        Assert.Contains("PBKDF2 özeti olmalıdır", result.FailureMessage);
+        Assert.Contains("Birden fazla kez tanımlanmış", result.FailureMessage);
+    }
+}

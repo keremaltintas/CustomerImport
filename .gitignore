@@ -40,3 +40,7 @@ coverage*.xml
 ## İşletim sistemi
 .DS_Store
 Thumbs.db
+
+## Gizli ortam değişkenleri (örnek dosya hariç)
+.env
+!.env.example

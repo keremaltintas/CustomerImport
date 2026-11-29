@@ -13,3 +13,5 @@ samples/
 *.generated.csv
 *.md
 docker-compose*.yml
+.env
+.env.*

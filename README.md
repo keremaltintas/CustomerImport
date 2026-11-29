@@ -36,15 +36,16 @@ bir **.NET 9 Web API** projesidir.
 14. [Kimlik doğrulama ve yetkilendirme](#14-kimlik-doğrulama-ve-yetkilendirme)
 15. [Web arayüzü](#15-web-arayüzü)
 16. [Kurulum ve çalıştırma](#16-kurulum-ve-çalıştırma)
-17. [Veritabanı ve migration'lar](#17-veritabanı-ve-migrationlar)
-18. [Yapılandırma (appsettings.json)](#18-yapılandırma-appsettingsjson)
-19. [Yüksek hacim için alınan önlemler](#19-yüksek-hacim-için-alınan-önlemler)
-20. [Performans testi](#20-performans-testi)
-21. [Testler](#21-testler)
-22. [Örnek veri ve 1 milyon satırlık test](#22-örnek-veri-ve-1-milyon-satırlık-test)
-23. [Projeyi genişletme](#23-projeyi-genişletme)
-24. [Sık karşılaşılan sorunlar](#24-sık-karşılaşılan-sorunlar)
-25. [Git ve branch stratejisi](#25-git-ve-branch-stratejisi)
+17. [Canlı ortam ayarları](#17-canlı-ortam-ayarları)
+18. [Veritabanı ve migration'lar](#18-veritabanı-ve-migrationlar)
+19. [Yapılandırma (appsettings.json)](#19-yapılandırma-appsettingsjson)
+20. [Yüksek hacim için alınan önlemler](#20-yüksek-hacim-için-alınan-önlemler)
+21. [Performans testi](#21-performans-testi)
+22. [Testler](#22-testler)
+23. [Örnek veri ve 1 milyon satırlık test](#23-örnek-veri-ve-1-milyon-satırlık-test)
+24. [Projeyi genişletme](#24-projeyi-genişletme)
+25. [Sık karşılaşılan sorunlar](#25-sık-karşılaşılan-sorunlar)
+26. [Git ve branch stratejisi](#26-git-ve-branch-stratejisi)
 
 ---
 
@@ -149,7 +150,9 @@ CustomerImport/
 ├── CustomerImport.slnx                  # Visual Studio çözüm dosyası
 ├── Directory.Build.props                # Tüm projelerin ortak ayarları (net9.0, nullable vb.)
 ├── global.json                          # Kullanılacak .NET SDK sürümü (9.0.x)
-├── docker-compose.yml                   # SQL Server + API
+├── docker-compose.yml                   # SQL Server + API (geliştirme)
+├── docker-compose.prod.yml              # Canlı ortam ayarları (docker-compose.yml'nin üzerine)
+├── .env.example                         # Canlı ortam için örnek gizli değerler
 ├── README.md
 │
 ├── src/
@@ -309,7 +312,8 @@ böylece kullanıcıya net bir hata mesajı gösterilir.
 | `Migrations/*` | EF Core migration'ları ve model snapshot'ı |
 | `JwtTokenService` | HS256 imzalı JWT üretir |
 | `Pbkdf2PasswordHasher` | Parola özetleme ve doğrulama (sabit süreli karşılaştırma) |
-| `ConfigurationUserStore` | Kullanıcıları `appsettings.json → Security:Users`'dan okur |
+| `ConfigurationUserStore` | Kullanıcıları `Security:Users` ayarından okur |
+| `SecurityOptionsValidator` | Açılışta anahtar ve kullanıcı ayarlarını doğrular; hatalıysa uygulamayı başlatmaz |
 
 ### 5.4 Api katmanı
 
@@ -380,7 +384,7 @@ Aynı dosya tekrar yüklenirse daha önce aktarılmış kayıtlar mükerrer kont
 ## 7. Veritabanı modeli
 
 Veritabanı ilk çalıştırmada **EF Core migration'larıyla** otomatik oluşturulur (`CustomerImportDb`).
-Ayrıntılar: [Veritabanı ve migration'lar](#17-veritabanı-ve-migrationlar).
+Ayrıntılar: [Veritabanı ve migration'lar](#18-veritabanı-ve-migrationlar).
 
 ```
 ┌──────────────────────────┐        ┌──────────────────────────┐
@@ -820,10 +824,11 @@ Müşteri listesi T.C. kimlik numarası gibi kişisel veriler içerdiği için y
 | `admin` | `Admin123!` | Admin |
 | `kullanici` | `Kullanici123!` | User |
 
-> ⚠️ Canlı ortama geçmeden önce bu parolaları ve `Security:Jwt:SigningKey` değerini mutlaka değiştirin.
+> Bu kullanıcılar ve JWT anahtarı yalnızca `appsettings.Development.json` içindedir; **canlı ortamda yüklenmez**.
+> Canlı ortamda kendi anahtarınızı ve kullanıcılarınızı vermeniz gerekir (bkz. [Canlı ortam ayarları](#17-canlı-ortam-ayarları)).
 
 ### Kullanıcı eklemek veya parola değiştirmek
-Kullanıcılar `appsettings.json → Security:Users` bölümünde tutulur. Parolalar düz metin olarak değil,
+Kullanıcılar `Security:Users` ayarında tutulur (geliştirmede `appsettings.Development.json`, canlıda ortam değişkenleri). Parolalar düz metin olarak değil,
 **PBKDF2 (SHA-256, 100.000 tekrar, rastgele tuz)** özeti olarak saklanır. Yeni özet üretmek için:
 
 ```powershell
@@ -916,16 +921,89 @@ docker compose up -d --build
 
 - `sqlserver` konteyneri hazır olana kadar API başlamaz (healthcheck). API de bağlantıyı birkaç kez tekrar dener.
 - Veritabanı (`sqldata`) ve yüklenen dosyalar (`uploads`) kalıcı volume'larda tutulur.
-- Parola ve JWT anahtarını değiştirmek için proje klasöründe bir `.env` dosyası oluşturun:
-  ```
-  SA_PASSWORD=GucluBirParola!2026
-  JWT_SIGNING_KEY=en-az-32-karakterlik-rastgele-bir-anahtar-yazin
-  ```
+- `docker-compose.yml` **geliştirme** içindir: deneme kullanıcılarıyla (`admin` / `Admin123!`) açılır.
+  Canlı ortam için [Canlı ortam ayarları](#17-canlı-ortam-ayarları) bölümüne bakın.
 - Durdurmak: `docker compose down` · Verilerle birlikte silmek: `docker compose down -v`
 
 ---
 
-## 17. Veritabanı ve migration'lar
+## 17. Canlı ortam ayarları
+
+Geliştirme ortamındaki deneme kullanıcıları ve JWT anahtarı yalnızca `appsettings.Development.json` dosyasındadır.
+`appsettings.json`'da **hiçbir parola veya anahtar yoktur**. Canlı ortamda (`ASPNETCORE_ENVIRONMENT=Production`)
+bu değerler ortam değişkenleriyle verilmelidir.
+
+### Açılışta güvenlik kontrolü
+Uygulama açılırken `SecurityOptionsValidator` ayarları kontrol eder. Bir sorun varsa **uygulama başlamaz** ve
+log'a neyin eksik olduğu yazılır:
+
+| Kontrol | Hata mesajı örneği |
+|---|---|
+| JWT anahtarı en az 32 karakter | `'Security:Jwt:SigningKey' en az 32 karakter olmalıdır (ortam değişkeni: Security__Jwt__SigningKey).` |
+| Geliştirme anahtarı canlıda kullanılamaz | `Geliştirme ortamına ait JWT imzalama anahtarı canlı ortamda kullanılamaz.` |
+| En az bir kullanıcı | `'Security:Users' içinde en az bir kullanıcı tanımlanmalıdır.` |
+| Geçerli rol (`Admin` / `User`) | `'ayse' kullanıcısı: Role 'SuperUser' geçersiz.` |
+| Parola düz metin değil, PBKDF2 özeti | `'ayse' kullanıcısı: PasswordHash PBKDF2 özeti olmalıdır.` |
+| Kullanıcı adları benzersiz | `Birden fazla kez tanımlanmış kullanıcı adı: admin.` |
+
+Canlı ortamda ayrıca **HSTS** açılır; tarayıcılar siteye yalnızca HTTPS ile bağlanır.
+
+### 1. Değerleri hazırlayın
+```powershell
+# Rastgele JWT anahtarı
+[Convert]::ToBase64String([byte[]](1..48 | ForEach-Object { Get-Random -Maximum 256 }))
+
+# Yönetici parolasının özeti
+dotnet run --project tools/CustomerImport.PasswordHashTool -- "GucluBirParola!2026"
+```
+
+### 2a. Docker ile
+`.env.example` dosyasını `.env` adıyla kopyalayıp değerleri doldurun. `.env` dosyası `.gitignore`'dadır ve
+GitHub'a gönderilmez. Özet `$` içerdiği için **tek tırnak** içinde yazılmalıdır:
+```
+SA_PASSWORD=Degistir!Guclu-Parola-2026
+JWT_SIGNING_KEY=6Jm0r...(en az 32 karakter)
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD_HASH='PBKDF2-SHA256$100000$...$...'
+```
+Sonra canlı ortam dosyasıyla birlikte başlatın:
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+`.env`'de bir değer eksikse compose başlamadan önce hangi değerin eksik olduğunu söyler.
+
+### 2b. IIS / Windows sunucu veya başka bir ortamda
+Aynı ayarları ortam değişkeni olarak verin (`:` yerine `__` kullanılır):
+```
+ASPNETCORE_ENVIRONMENT=Production
+ConnectionStrings__DefaultConnection=Server=...;Database=CustomerImportDb;...
+Security__Jwt__SigningKey=...
+Security__Users__0__UserName=admin
+Security__Users__0__DisplayName=Sistem Yöneticisi
+Security__Users__0__Role=Admin
+Security__Users__0__PasswordHash=PBKDF2-SHA256$100000$...
+Security__Users__1__UserName=operator
+Security__Users__1__Role=User
+Security__Users__1__PasswordHash=PBKDF2-SHA256$100000$...
+```
+
+### Geliştirmede kendi parolanızı kullanmak (User Secrets)
+Deneme parolalarını kendi bilgisayarınızda değiştirmek ama GitHub'a göndermemek isterseniz:
+Visual Studio'da **CustomerImport.Api** projesine sağ tıklayın → **Manage User Secrets** → açılan `secrets.json` dosyasına yazın:
+```json
+{
+  "Security": {
+    "Users": [
+      { "UserName": "admin", "DisplayName": "Sistem Yöneticisi", "Role": "Admin", "PasswordHash": "PBKDF2-SHA256$..." }
+    ]
+  }
+}
+```
+Bu dosya proje klasörünün dışında tutulur ve commit'lenmez.
+
+---
+
+## 18. Veritabanı ve migration'lar
 
 Şema **EF Core migration'larıyla** yönetilir (`src/CustomerImport.Infrastructure/Persistence/Migrations`).
 
@@ -948,7 +1026,7 @@ Uygulama bir sonraki açılışta yeni migration'ı kendisi uygular.
 
 ---
 
-## 18. Yapılandırma (appsettings.json)
+## 19. Yapılandırma (appsettings.json)
 
 ```json
 {
@@ -978,15 +1056,15 @@ Uygulama bir sonraki açılışta yeni migration'ı kendisi uygular.
 | `Import:AllowedExtensions` | `.csv` | İzin verilen uzantılar |
 | `Import:AllowedContentTypes` | `text/csv`, `application/vnd.ms-excel`, … | İzin verilen içerik türleri |
 | `FileStorage:RootPath` | `App_Data/uploads` | Yüklenen dosyaların saklandığı klasör |
-| `Security:Jwt:SigningKey` | (geliştirme anahtarı) | Token imzalama anahtarı, **en az 32 karakter**. Canlıda mutlaka değiştirin |
+| `Security:Jwt:SigningKey` | Boş (geliştirmede `appsettings.Development.json`) | Token imzalama anahtarı, **en az 32 karakter**. Canlıda ortam değişkeniyle verilir |
 | `Security:Jwt:ExpiryMinutes` | 480 | Token geçerlilik süresi (dakika) |
-| `Security:Users` | admin, kullanici | Giriş yapabilecek kullanıcılar (bkz. [Kimlik doğrulama](#14-kimlik-doğrulama-ve-yetkilendirme)) |
+| `Security:Users` | Boş (geliştirmede admin, kullanici) | Giriş yapabilecek kullanıcılar (bkz. [Kimlik doğrulama](#14-kimlik-doğrulama-ve-yetkilendirme)) |
 
 Her ayar ortam değişkeniyle ezilebilir (ör. `Security__Jwt__SigningKey`, `ConnectionStrings__DefaultConnection`).
 
 ---
 
-## 19. Yüksek hacim için alınan önlemler
+## 20. Yüksek hacim için alınan önlemler
 
 | Önlem | Neden? |
 |---|---|
@@ -1003,7 +1081,7 @@ Her ayar ortam değişkeniyle ezilebilir (ör. `Security__Jwt__SigningKey`, `Con
 
 ---
 
-## 20. Performans testi
+## 21. Performans testi
 
 `tools/performans-testi.ps1` script'i uçtan uca ölçüm yapar:
 
@@ -1034,7 +1112,7 @@ API çalışırken Visual Studio'da **View > Terminal** açıp:
 
 ---
 
-## 21. Testler
+## 22. Testler
 
 `tests/CustomerImport.Tests` projesi xUnit ile yazılmıştır. Visual Studio'da **Test > Test Explorer > Run All**
 (veya `dotnet test`).
@@ -1048,6 +1126,7 @@ API çalışırken Visual Studio'da **View > Terminal** açıp:
 | `Pbkdf2PasswordHasherTests` | Parola özeti üretme/doğrulama, geçersiz özet biçimleri |
 | `JwtTokenServiceTests` | Token üretimi ve doğrulanması, rol bilgisi, kısa anahtarın reddedilmesi |
 | `AuthServiceTests` | Doğru/yanlış kullanıcı adı ve parola ile giriş |
+| `SecurityOptionsValidatorTests` | Kısa/geliştirme anahtarı, kullanıcısız ayar, geçersiz rol, düz metin parola, tekrarlanan kullanıcı |
 | `ImportProcessorTests` | **Uçtan uca:** hatalı/mükerrer ayrıştırma, veritabanı mükerrer kontrolü, partiler arası mükerrer kontrolü, eksik kolon, satır sınırı, tekrar işleme koruması |
 
 `ImportProcessorTests` gerçek veritabanı yerine **in-memory sahte repository'ler** kullanır
@@ -1056,7 +1135,7 @@ işleme motoru, veritabanı olmadan test edilebilir.
 
 ---
 
-## 22. Örnek veri ve 1 milyon satırlık test
+## 23. Örnek veri ve 1 milyon satırlık test
 
 ### Küçük örnek dosya
 `samples/ornek-musteriler.csv` — 14 satırlık, her senaryoyu içeren örnek:
@@ -1113,7 +1192,7 @@ dotnet run --project tools/CustomerImport.SampleGenerator -c Release -- 1000000 
 
 ---
 
-## 23. Projeyi genişletme
+## 24. Projeyi genişletme
 
 ### Yeni bir validasyon kuralı eklemek
 1. `src/CustomerImport.Application/Import/Validation/Rules/` altına yeni bir sınıf ekleyin:
@@ -1146,7 +1225,7 @@ Aynı şekilde `IFileStorage` arayüzünü uygulayan bir `AzureBlobFileStorage` 
 
 ---
 
-## 24. Sık karşılaşılan sorunlar
+## 25. Sık karşılaşılan sorunlar
 
 | Sorun | Çözüm |
 |---|---|
@@ -1156,6 +1235,7 @@ Aynı şekilde `IFileStorage` arayüzünü uygulayan bir `AzureBlobFileStorage` 
 | **Tarayıcıda sertifika uyarısı** | İlk çalıştırmada çıkan "ASP.NET Core SSL sertifikasına güvenilsin mi?" sorusuna *Evet* deyin veya `dotnet dev-certs https --trust` çalıştırın. |
 | **Büyük dosya yüklenirken `413` hatası** | `Import:MaxFileSizeBytes` değerini artırın. IIS üzerinde çalıştırılıyorsa `web.config` içindeki `maxAllowedContentLength` da artırılmalıdır. |
 | **Excel'de hata raporunda Türkçe karakterler bozuk** | Rapor UTF-8 BOM ile üretilir; dosyayı çift tıklayarak açın. *Veri > Metinden* ile açıyorsanız kodlamayı *UTF-8* seçin. |
+| **Uygulama açılmıyor: `OptionsValidationException`** | Güvenlik ayarları eksik veya hatalı. Hata mesajı hangi ayarın düzeltileceğini söyler (bkz. [Canlı ortam ayarları](#17-canlı-ortam-ayarları)). |
 | **`401 Unauthorized`** | Giriş yapılmamış veya token süresi dolmuş. Arayüzde tekrar giriş yapın; Swagger'da yeni token alıp **Authorize**'a yapıştırın. |
 | **`403 Forbidden`** | `User` rolü müşteri listesine erişemez; `admin` ile giriş yapın. |
 | **Docker'da API açılmıyor** | `docker compose logs api` ile logları inceleyin. SQL Server'ın ilk açılışı 30-60 sn sürebilir. |
@@ -1164,7 +1244,7 @@ Aynı şekilde `IFileStorage` arayüzünü uygulayan bir `AzureBlobFileStorage` 
 
 ---
 
-## 25. Git ve branch stratejisi
+## 26. Git ve branch stratejisi
 
 | Branch | Amaç |
 |---|---|
@@ -1174,6 +1254,8 @@ Aynı şekilde `IFileStorage` arayüzünü uygulayan bir `AzureBlobFileStorage` 
 Commit mesajları Türkçe yazılır ve her geliştirme aşaması ayrı bir commit'tir:
 
 ```
+* Canlı ortam güvenlik ayarları ve açılış doğrulaması
+* İkinci örnek CSV dosyası eklendi
 * Performans testi script'i ve README güncellemesi
 * Docker desteği eklendi
 * Web arayüzü eklendi
