@@ -6,7 +6,7 @@ bir **.NET 9 Web API** projesidir.
 
 | | |
 |---|---|
-| **Kapasite** | Tek dosyada 1.000.000 satıra kadar |
+| **Kapasite** | Tek dosyada 1.000.000 satıra kadar (ölçüm: 1 milyon satır ≈41 sn, ≈24 bin kayıt/sn) |
 | **İşleme modeli** | Arka planda, kuyruk üzerinden (yükleme anında `202 Accepted`) |
 | **Mükerrer kayıt** | Dosya içinde ve veritabanında kontrol edilir, **eklenmez** |
 | **Hata raporu** | Satır numarası + hata açıklaması; API'den listelenir, CSV olarak indirilir |
@@ -1100,12 +1100,28 @@ API çalışırken Visual Studio'da **View > Terminal** açıp:
 
 > Script çalışmazsa önce şu komutu verin: `Set-ExecutionPolicy -Scope Process Bypass`
 
-**Ölçüm sonuçları** (kendi bilgisayarınızda ölçüp bu tabloya ekleyebilirsiniz):
+**Ölçüm sonucu** (29.11.2026 · Windows · Visual Studio 2022 Debug · SQL Server LocalDB · `%5` hata oranı):
 
-| Satır | Dosya boyutu | Ortam | İşleme süresi | Hız (kayıt/sn) |
-|---|---|---|---|---|
-| 1.000.000 | ≈120 MB | Visual Studio + LocalDB | – | – |
-| 1.000.000 | ≈120 MB | Docker (SQL Server 2022) | – | – |
+| Ölçüm | Değer |
+|---|---|
+| Toplam kayıt | **1.000.000** |
+| Başarılı | 950.342 |
+| Hatalı | 41.638 |
+| Mükerrer | 8.020 |
+| Yükleme süresi | 1,7 sn |
+| İşleme süresi | **41,2 sn** |
+| Hız | **≈24.250 kayıt/sn** |
+
+Yani 1 milyon satırlık bir dosya **bir dakikadan kısa sürede** doğrulanıp aktarıldı. Hatalı (%4,2) ve mükerrer (%0,8)
+oranları, test verisi üreticisinin %5 hata oranıyla uyumludur. Ölçüm Debug modunda ve yerel LocalDB üzerinde yapıldı;
+Release derlemesi ve tam bir SQL Server ile sonuçların daha iyi olması beklenir.
+
+Kendi ölçümlerinizi bu tabloya ekleyebilirsiniz:
+
+| Satır | Ortam | İşleme süresi | Hız (kayıt/sn) |
+|---|---|---|---|
+| 1.000.000 | Visual Studio 2022 (Debug) + LocalDB | 41,2 sn | 24.254 |
+| 1.000.000 | Docker (SQL Server 2022) | – | – |
 
 > Aynı dosya ikinci kez yüklenirse tüm kayıtlar mükerrer sayılır. Temiz ölçüm için veritabanını sıfırlayın
 > (LocalDB: SQL Server Object Explorer'dan `CustomerImportDb`'yi silin · Docker: `docker compose down -v`).
@@ -1254,6 +1270,7 @@ Aynı şekilde `IFileStorage` arayüzünü uygulayan bir `AzureBlobFileStorage` 
 Commit mesajları Türkçe yazılır ve her geliştirme aşaması ayrı bir commit'tir:
 
 ```
+* Performans ölçüm sonuçları README'ye eklendi
 * Canlı ortam güvenlik ayarları ve açılış doğrulaması
 * İkinci örnek CSV dosyası eklendi
 * Performans testi script'i ve README güncellemesi
