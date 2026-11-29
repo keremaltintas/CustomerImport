@@ -11,4 +11,7 @@
     <Project Path="src/CustomerImport.Infrastructure/CustomerImport.Infrastructure.csproj" />
     <Project Path="src/CustomerImport.Api/CustomerImport.Api.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CustomerImport.Tests/CustomerImport.Tests.csproj" />
+  </Folder>
 </Solution>
