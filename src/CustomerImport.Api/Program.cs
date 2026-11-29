@@ -42,6 +42,23 @@ builder.Services.AddSwaggerGen(options =>
             "Dosyalar arka planda kuyruk üzerinden işlenir; hatalı ve mükerrer kayıtlar ayrıştırılarak raporlanır."
     });
 
+    // JWT: Swagger'da sağ üstte "Authorize" düğmesi
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "POST /api/auth/login ile aldığınız token değerini yapıştırın (\"Bearer\" yazmadan)."
+    });
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" } },
+            Array.Empty<string>()
+        }
+    });
+
     // Api ve Application projelerinin XML dokümantasyon dosyaları
     foreach (var assembly in new[] { Assembly.GetExecutingAssembly(), typeof(ImportOptions).Assembly })
     {
@@ -64,6 +81,8 @@ app.UseSwaggerUI(options =>          // /swagger  (etkileşimli API dokümanı)
 });
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 

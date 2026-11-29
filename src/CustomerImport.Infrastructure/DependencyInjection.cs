@@ -2,6 +2,7 @@ using CustomerImport.Application.Abstractions.Csv;
 using CustomerImport.Application.Abstractions.Persistence;
 using CustomerImport.Application.Abstractions.Queue;
 using CustomerImport.Application.Abstractions.Reporting;
+using CustomerImport.Application.Abstractions.Security;
 using CustomerImport.Application.Abstractions.Storage;
 using CustomerImport.Infrastructure.BackgroundJobs;
 using CustomerImport.Infrastructure.Csv;
@@ -9,7 +10,9 @@ using CustomerImport.Infrastructure.Persistence;
 using CustomerImport.Infrastructure.Persistence.Repositories;
 using CustomerImport.Infrastructure.Queue;
 using CustomerImport.Infrastructure.Reporting;
+using CustomerImport.Infrastructure.Security;
 using CustomerImport.Infrastructure.Storage;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
@@ -50,6 +53,31 @@ public static class DependencyInjection
         services.AddSingleton<IImportQueue, ChannelImportQueue>();
         services.AddHostedService<ImportWorker>();
 
+        // Kimlik doğrulama (JWT)
+        services.AddJwtAuthentication(configuration);
+
         return services;
+    }
+
+    private static void AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(SecurityOptions.SectionName);
+        services.Configure<SecurityOptions>(section);
+
+        var jwt = (section.Get<SecurityOptions>() ?? new SecurityOptions()).Jwt;
+
+        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddSingleton<IUserStore, ConfigurationUserStore>();
+        services.AddSingleton<ITokenService, JwtTokenService>();
+
+        services
+            .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.MapInboundClaims = false; // "role", "name" taleplerini olduğu gibi kullan
+                options.TokenValidationParameters = JwtTokenService.CreateValidationParameters(jwt);
+            });
+
+        services.AddAuthorization();
     }
 }

@@ -1,9 +1,26 @@
 ### Visual Studio'da istekleri doğrudan bu dosyadan gönderebilirsiniz (Send Request).
+### Önce 0) Giriş isteğini çalıştırın; token diğer isteklerde otomatik kullanılır.
 @baseUrl = https://localhost:7150
 @importJobId = 00000000-0000-0000-0000-000000000000
 
+### 0) Giriş yap (admin / Admin123!  veya  kullanici / Kullanici123!)
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "userName": "admin",
+  "password": "Admin123!"
+}
+
+### Oturum bilgisi
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
 ### 1) CSV dosyası yükle (dosya yolu bu .http dosyasına göre)
+# @name upload
 POST {{baseUrl}}/api/imports
+Authorization: Bearer {{login.response.body.$.accessToken}}
 Content-Type: multipart/form-data; boundary=----CustomerImportBoundary
 
 ------CustomerImportBoundary
@@ -15,18 +32,28 @@ Content-Type: text/csv
 
 ### 2) Yükleme geçmişi
 GET {{baseUrl}}/api/imports?page=1&pageSize=20
+Authorization: Bearer {{login.response.body.$.accessToken}}
 
-### 3) İşlem durumu
-GET {{baseUrl}}/api/imports/{{importJobId}}
+### 3) Son yüklenen dosyanın durumu
+GET {{baseUrl}}/api/imports/{{upload.response.body.$.importJobId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
 
-### 4) İşlem özeti
-GET {{baseUrl}}/api/imports/{{importJobId}}/summary
+### 4) Son yüklenen dosyanın özeti
+GET {{baseUrl}}/api/imports/{{upload.response.body.$.importJobId}}/summary
+Authorization: Bearer {{login.response.body.$.accessToken}}
 
 ### 5) Hatalı kayıtlar (yalnızca mükerrerler)
-GET {{baseUrl}}/api/imports/{{importJobId}}/errors?page=1&pageSize=50&errorType=Duplicate
+GET {{baseUrl}}/api/imports/{{upload.response.body.$.importJobId}}/errors?page=1&pageSize=50&errorType=Duplicate
+Authorization: Bearer {{login.response.body.$.accessToken}}
 
 ### 6) Hata raporunu CSV olarak indir
-GET {{baseUrl}}/api/imports/{{importJobId}}/errors/export
+GET {{baseUrl}}/api/imports/{{upload.response.body.$.importJobId}}/errors/export
+Authorization: Bearer {{login.response.body.$.accessToken}}
 
-### 7) Aktarılan müşteriler
+### 7) Belirli bir işlem (kimliği elle yazın)
+GET {{baseUrl}}/api/imports/{{importJobId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 8) Aktarılan müşteriler (yalnızca Admin)
 GET {{baseUrl}}/api/customers?page=1&pageSize=20
+Authorization: Bearer {{login.response.body.$.accessToken}}

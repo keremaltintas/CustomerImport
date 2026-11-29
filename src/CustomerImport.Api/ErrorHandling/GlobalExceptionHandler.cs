@@ -17,6 +17,7 @@ internal sealed class GlobalExceptionHandler(
         var (status, title) = exception switch
         {
             NotFoundException => (StatusCodes.Status404NotFound, "Kayıt bulunamadı"),
+            UnauthorizedException => (StatusCodes.Status401Unauthorized, "Kimlik doğrulama başarısız"),
             FileValidationException => (StatusCodes.Status400BadRequest, "Dosya doğrulama hatası"),
             DomainException => (StatusCodes.Status409Conflict, "İş kuralı ihlali"),
             BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (StatusCodes.Status413PayloadTooLarge, "Dosya çok büyük"),

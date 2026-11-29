@@ -1,6 +1,7 @@
 using CustomerImport.Application.Common;
 using CustomerImport.Application.Dtos;
 using CustomerImport.Application.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 
@@ -8,8 +9,10 @@ namespace CustomerImport.Api.Controllers;
 
 /// <summary>
 /// CSV dosyası yükleme, aktarım durumunu takip etme ve hata raporlama işlemleri.
+/// Tüm uç noktalar giriş yapmış kullanıcı (Admin veya User) gerektirir.
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/imports")]
 [Produces("application/json")]
 [Tags("Aktarım İşlemleri")]
@@ -30,7 +33,7 @@ public sealed class ImportsController(IImportJobService importJobService) : Cont
     ///
     /// Örnek (curl):
     ///
-    ///     curl -F "file=@musteriler.csv" https://localhost:7150/api/imports
+    ///     curl -H "Authorization: Bearer {token}" -F "file=@musteriler.csv" https://localhost:7150/api/imports
     /// </remarks>
     /// <param name="file">Yüklenecek CSV dosyası (en fazla 1.000.000 satır).</param>
     /// <param name="cancellationToken">İptal belirteci.</param>
@@ -41,6 +44,7 @@ public sealed class ImportsController(IImportJobService importJobService) : Cont
     [Consumes("multipart/form-data")]
     [ProducesResponseType<UploadResultDto>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status413PayloadTooLarge)]
     public async Task<ActionResult<UploadResultDto>> Upload(IFormFile file, CancellationToken cancellationToken)
     {

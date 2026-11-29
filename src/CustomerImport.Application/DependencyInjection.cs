@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IImportJobRecovery, ImportJobRecovery>();
         services.AddScoped<IImportJobService, ImportJobService>();
         services.AddScoped<ICustomerQueryService, CustomerQueryService>();
+        services.AddScoped<IAuthService, AuthService>();
 
         return services;
     }

@@ -1,14 +1,18 @@
 using CustomerImport.Application.Common;
 using CustomerImport.Application.Dtos;
+using CustomerImport.Application.Security;
 using CustomerImport.Application.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CustomerImport.Api.Controllers;
 
 /// <summary>
 /// Merkezi müşteri veritabanına aktarılmış kayıtların sorgulanması.
+/// Kişisel veri (T.C. kimlik no vb.) içerdiği için yalnızca <b>Admin</b> rolü erişebilir.
 /// </summary>
 [ApiController]
+[Authorize(Roles = Roles.Admin)]
 [Route("api/customers")]
 [Produces("application/json")]
 [Tags("Müşteriler")]

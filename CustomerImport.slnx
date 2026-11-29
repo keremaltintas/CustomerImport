@@ -16,6 +16,7 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/CustomerImport.SampleGenerator/CustomerImport.SampleGenerator.csproj" />
+    <Project Path="tools/CustomerImport.PasswordHashTool/CustomerImport.PasswordHashTool.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <File Path="samples/ornek-musteriler.csv" />
