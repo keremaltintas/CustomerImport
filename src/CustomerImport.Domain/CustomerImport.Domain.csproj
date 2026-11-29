@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Domain katmanı: İş kurallarının ve varlıkların bulunduğu çekirdek katman.
+    Hiçbir dış kütüphaneye veya diğer katmana bağımlı değildir.
+  -->
+  <PropertyGroup>
+    <RootNamespace>CustomerImport.Domain</RootNamespace>
+  </PropertyGroup>
+
+</Project>

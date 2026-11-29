@@ -5,4 +5,7 @@
     <File Path="global.json" />
     <File Path="README.md" />
   </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/CustomerImport.Domain/CustomerImport.Domain.csproj" />
+  </Folder>
 </Solution>
