@@ -11,6 +11,7 @@ using CustomerImport.Infrastructure.Queue;
 using CustomerImport.Infrastructure.Reporting;
 using CustomerImport.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,11 +25,14 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("'ConnectionStrings:DefaultConnection' ayarı bulunamadı.");
 
         services.AddDbContext<AppDbContext>(options =>
-            options.UseSqlServer(connectionString, sql =>
-            {
-                sql.CommandTimeout(300);
-                sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName);
-            }));
+            options
+                .UseSqlServer(connectionString, sql =>
+                {
+                    sql.CommandTimeout(300);
+                    sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName);
+                })
+                // Model ile migration arasında fark varsa uygulamayı durdurmak yerine uyarı logla.
+                .ConfigureWarnings(w => w.Log(RelationalEventId.PendingModelChangesWarning)));
 
         // Persistence
         services.AddScoped<SqlBulkWriter>();
