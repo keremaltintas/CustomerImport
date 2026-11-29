@@ -1078,6 +1078,26 @@ işleme motoru, veritabanı olmadan test edilebilir.
 Aynı dosya **ikinci kez** yüklenirse 5 geçerli kayıt da veritabanında mükerrer olarak raporlanır ve
 iş `Failed` olur (hiçbir yeni kayıt aktarılamadığı için).
 
+### İkinci örnek dosya
+`samples/ornek-musteriler-2.csv` — 16 satır. Yeni müşteri numaraları kullanır; ilk dosya yüklendikten **sonra**
+yüklendiğinde veritabanı mükerrer kontrolünü de gösterir:
+
+| Satır | Senaryo | Sonuç |
+|---|---|---|
+| 2–7, 17 | Geçerli kayıtlar (farklı tarih/telefon biçimleri, büyük harfli e-posta, tırnaklı ad, boş telefon) | ✔ Aktarılır |
+| 8 | T.C. kimlik 10 haneli | ✘ Validation |
+| 9 | E-posta `@@` içeriyor | ✘ Validation |
+| 10 | Soyad boş **ve** geçersiz doğum tarihi (31 Şubat) — tek satırda iki hata | ✘ Validation |
+| 11 | Geçersiz telefon | ✘ Validation |
+| 16 | Kayıt tarihi gelecekte | ✘ Validation |
+| 12 | Müşteri no dosyada tekrar (`CUST-1002`) | ✘ Duplicate (dosya içi) |
+| 13 | T.C. kimlik dosyada tekrar (2. satırla aynı) | ✘ Duplicate (dosya içi) |
+| 14 | `CUST-0001` ilk dosyadan veritabanında kayıtlı | ✘ Duplicate (veritabanı) |
+| 15 | T.C. kimlik ilk dosyadaki `CUST-0002` ile aynı | ✘ Duplicate (veritabanı) |
+
+**Beklenen sonuç (ilk dosyadan sonra yüklenirse):** `PartiallyCompleted` · Toplam 16 · Başarılı 7 · Hatalı 5 · Mükerrer 4.
+Boş bir veritabanına yüklenirse 14. ve 15. satırlar da aktarılır: Başarılı 9 · Hatalı 5 · Mükerrer 2.
+
 ### 1 milyon satırlık dosya üretme
 ```powershell
 dotnet run --project tools/CustomerImport.SampleGenerator -c Release -- 1000000 musteriler-1m.generated.csv 5

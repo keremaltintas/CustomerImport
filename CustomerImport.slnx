@@ -23,5 +23,6 @@
   </Folder>
   <Folder Name="/samples/">
     <File Path="samples/ornek-musteriler.csv" />
+    <File Path="samples/ornek-musteriler-2.csv" />
   </Folder>
 </Solution>
