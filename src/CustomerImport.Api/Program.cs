@@ -73,6 +73,10 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
+// Web arayüzü (wwwroot/index.html): giriş, dosya yükleme, canlı takip, hata raporu
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseSwagger();                    // /swagger/v1/swagger.json
 app.UseSwaggerUI(options =>          // /swagger  (etkileşimli API dokümanı)
 {
@@ -84,7 +88,6 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
 await app.Services.InitializeDatabaseAsync(app.Configuration);
 await app.RunAsync();

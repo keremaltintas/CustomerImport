@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Müşteri Veri Aktarımı</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+  <!-- ===================== GİRİŞ ===================== -->
+  <main id="login-view" class="login" hidden>
+    <form id="login-form" class="login-card" autocomplete="on">
+      <div class="brand">
+        <span class="brand-mark">CI</span>
+        <div>
+          <h1>Müşteri Veri Aktarımı</h1>
+          <p class="muted">CSV dosyalarınızı doğrulayıp merkezi veritabanına aktarın</p>
+        </div>
+      </div>
+
+      <label for="login-username">Kullanıcı adı</label>
+      <input id="login-username" name="username" autocomplete="username" required>
+
+      <label for="login-password">Parola</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+
+      <p id="login-error" class="form-error" hidden></p>
+      <button type="submit" class="btn btn-primary btn-block">Giriş yap</button>
+
+      <details class="hint">
+        <summary>Geliştirme kullanıcıları</summary>
+        <p><code>admin</code> / <code>Admin123!</code> — tüm işlemler</p>
+        <p><code>kullanici</code> / <code>Kullanici123!</code> — yükleme ve takip</p>
+      </details>
+    </form>
+  </main>
+
+  <!-- ===================== UYGULAMA ===================== -->
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand small">
+        <span class="brand-mark">CI</span>
+        <strong>Müşteri Veri Aktarımı</strong>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="imports" role="tab">Aktarımlar</button>
+        <button class="tab" data-tab="customers" role="tab" data-admin-only>Müşteriler</button>
+      </nav>
+      <div class="user">
+        <span id="user-name"></span>
+        <span id="user-role" class="role-badge"></span>
+        <a href="swagger" target="_blank" class="link">API dokümanı</a>
+        <button id="logout" class="btn btn-ghost">Çıkış</button>
+      </div>
+    </header>
+
+    <!-- ---------- AKTARIMLAR ---------- -->
+    <section id="tab-imports" class="page">
+      <div class="grid">
+        <div class="card">
+          <h2>Dosya yükle</h2>
+          <label id="drop-zone" class="drop-zone" for="file-input">
+            <input id="file-input" type="file" accept=".csv,text/csv" hidden>
+            <span class="drop-icon" aria-hidden="true">⇪</span>
+            <span><strong>CSV dosyasını sürükleyin</strong> veya seçmek için tıklayın</span>
+            <span class="muted small-text">En fazla 1.000.000 satır · Kolonlar: Customer ID, First Name, Last Name, National ID, Email, Phone, Birth Date, Created Date</span>
+          </label>
+          <div id="upload-status" class="upload-status" hidden>
+            <div class="upload-file"><span id="upload-file-name"></span><span id="upload-percent"></span></div>
+            <div class="progress"><div id="upload-bar" class="progress-bar"></div></div>
+          </div>
+          <p id="upload-message" class="message" hidden></p>
+        </div>
+
+        <div class="card stats-card">
+          <h2>Genel durum</h2>
+          <div class="stat-grid">
+            <div class="stat"><span class="stat-label">Toplam dosya</span><span id="stat-total" class="stat-value">–</span></div>
+            <div class="stat"><span class="stat-label">İşleniyor / Bekliyor</span><span id="stat-active" class="stat-value">–</span></div>
+            <div class="stat"><span class="stat-label">Tamamlanan</span><span id="stat-done" class="stat-value">–</span></div>
+            <div class="stat"><span class="stat-label">Başarısız</span><span id="stat-failed" class="stat-value">–</span></div>
+          </div>
+          <p class="muted small-text">Liste, işlenmekte olan dosya varken her 3 saniyede otomatik yenilenir.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Yükleme geçmişi</h2>
+          <div class="toolbar">
+            <select id="status-filter" aria-label="Duruma göre filtrele">
+              <option value="">Tüm durumlar</option>
+              <option value="Pending">Bekliyor</option>
+              <option value="Processing">İşleniyor</option>
+              <option value="Completed">Tamamlandı</option>
+              <option value="PartiallyCompleted">Kısmen tamamlandı</option>
+              <option value="Failed">Başarısız</option>
+            </select>
+            <button id="refresh-jobs" class="btn btn-ghost">Yenile</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table clickable">
+            <thead>
+              <tr>
+                <th>Dosya</th><th>İşlem no</th><th>Yüklenme</th><th>Durum</th><th class="w-progress">İlerleme</th>
+                <th class="num">Toplam</th><th class="num">Başarılı</th><th class="num">Hatalı</th><th class="num">Mükerrer</th><th class="num">Süre</th>
+              </tr>
+            </thead>
+            <tbody id="jobs-body"><tr><td colspan="10" class="empty">Yükleniyor…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="pager" id="jobs-pager"></div>
+      </div>
+
+      <!-- İşlem detayı -->
+      <div id="job-detail" class="card detail" hidden>
+        <div class="card-header">
+          <div>
+            <h2 id="detail-title"></h2>
+            <p id="detail-subtitle" class="muted"></p>
+          </div>
+          <div class="toolbar">
+            <button id="export-errors" class="btn btn-primary">Hata raporunu indir (CSV)</button>
+            <button id="close-detail" class="btn btn-ghost" aria-label="Kapat">✕</button>
+          </div>
+        </div>
+
+        <div class="stat-grid wide">
+          <div class="stat"><span class="stat-label">Toplam</span><span id="d-total" class="stat-value"></span></div>
+          <div class="stat ok"><span class="stat-label">Başarılı</span><span id="d-success" class="stat-value"></span><span id="d-success-rate" class="stat-sub"></span></div>
+          <div class="stat bad"><span class="stat-label">Hatalı</span><span id="d-failed" class="stat-value"></span><span id="d-failed-rate" class="stat-sub"></span></div>
+          <div class="stat warn"><span class="stat-label">Mükerrer</span><span id="d-duplicate" class="stat-value"></span><span id="d-duplicate-rate" class="stat-sub"></span></div>
+          <div class="stat"><span class="stat-label">Süre</span><span id="d-duration" class="stat-value"></span><span id="d-speed" class="stat-sub"></span></div>
+        </div>
+        <div class="progress big"><div id="d-progress" class="progress-bar"></div></div>
+        <p id="d-summary" class="summary-text"></p>
+        <dl class="meta">
+          <div><dt>Başlangıç</dt><dd id="d-started"></dd></div>
+          <div><dt>Bitiş</dt><dd id="d-completed"></dd></div>
+          <div><dt>Format hatası</dt><dd id="d-type-format"></dd></div>
+          <div><dt>Validasyon hatası</dt><dd id="d-type-validation"></dd></div>
+          <div><dt>Mükerrer</dt><dd id="d-type-duplicate"></dd></div>
+        </dl>
+
+        <div class="card-header sub">
+          <h3>Hatalı ve mükerrer kayıtlar</h3>
+          <select id="error-filter" aria-label="Hata türüne göre filtrele">
+            <option value="">Tüm hata türleri</option>
+            <option value="Format">Format</option>
+            <option value="Validation">Validasyon</option>
+            <option value="Duplicate">Mükerrer</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th class="num">Satır</th><th>Tür</th><th>Hata açıklaması</th><th>Müşteri no</th><th>T.C. kimlik no</th><th>Ham veri</th></tr></thead>
+            <tbody id="errors-body"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="errors-pager"></div>
+      </div>
+    </section>
+
+    <!-- ---------- MÜŞTERİLER ---------- -->
+    <section id="tab-customers" class="page" hidden>
+      <div class="card">
+        <div class="card-header">
+          <h2>Aktarılan müşteriler</h2>
+          <form id="customer-search" class="toolbar">
+            <input id="customer-query" type="search" placeholder="Müşteri no, T.C. kimlik no, e-posta, ad veya soyad">
+            <button class="btn btn-primary" type="submit">Ara</button>
+          </form>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Müşteri no</th><th>Ad soyad</th><th>T.C. kimlik no</th><th>E-posta</th><th>Telefon</th><th>Doğum tarihi</th><th>Kayıt tarihi</th><th>Aktarım</th></tr></thead>
+            <tbody id="customers-body"><tr><td colspan="8" class="empty">Arama yapın veya listeyi görmek için Ara'ya basın.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="pager" id="customers-pager"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="js/app.js"></script>
+</body>
+</html>
