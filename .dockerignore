@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/.idea/
+**/*.user
+**/App_Data/
+**/TestResults/
+.git/
+tests/
+tools/
+samples/
+*.generated.csv
+*.md
+docker-compose*.yml
