@@ -1,0 +1,42 @@
+## Visual Studio / .NET
+.vs/
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ll]og/
+[Ll]ogs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+*.cache
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+artifacts/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+
+## JetBrains Rider / VS Code
+.idea/
+.vscode/
+*.sln.iml
+
+## Uygulama çalışırken yüklenen dosyalar
+**/App_Data/uploads/
+
+## Örnek veri üreticisinin oluşturduğu büyük dosyalar
+*.generated.csv
+
+## İşletim sistemi
+.DS_Store
+Thumbs.db
