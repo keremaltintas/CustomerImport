@@ -1121,7 +1121,12 @@ Kendi ölçümlerinizi bu tabloya ekleyebilirsiniz:
 | Satır | Ortam | İşleme süresi | Hız (kayıt/sn) |
 |---|---|---|---|
 | 1.000.000 | Visual Studio 2022 (Debug) + LocalDB | 41,2 sn | 24.254 |
-| 1.000.000 | Docker (SQL Server 2022) | – | – |
+| 1.000.000 | Docker Desktop (WSL2) + SQL Server 2022 konteyneri | 59,9 sn | 16.708 |
+
+**Docker ölçümü:** 950.350 başarılı · 41.638 hatalı · 8.012 mükerrer. Docker'daki veritabanı boş olduğu için
+LocalDB ölçümüne göre 8 kayıt daha fazla aktarıldı: bu 8 T.C. kimlik numarası, LocalDB'ye daha önce yüklenen
+örnek CSV dosyalarında zaten bulunduğu için orada **veritabanı mükerrer kontrolüne** takılmıştı. Docker'da
+işlem, konteynerler arası ağ ve WSL2 disk katmanı nedeniyle biraz daha uzun sürdü; yine de bir dakikanın altında kaldı.
 
 > Aynı dosya ikinci kez yüklenirse tüm kayıtlar mükerrer sayılır. Temiz ölçüm için veritabanını sıfırlayın
 > (LocalDB: SQL Server Object Explorer'dan `CustomerImportDb`'yi silin · Docker: `docker compose down -v`).
@@ -1270,6 +1275,7 @@ Aynı şekilde `IFileStorage` arayüzünü uygulayan bir `AzureBlobFileStorage` 
 Commit mesajları Türkçe yazılır ve her geliştirme aşaması ayrı bir commit'tir:
 
 ```
+* Docker performans ölçümü README'ye eklendi
 * Performans ölçüm sonuçları README'ye eklendi
 * Canlı ortam güvenlik ayarları ve açılış doğrulaması
 * İkinci örnek CSV dosyası eklendi
