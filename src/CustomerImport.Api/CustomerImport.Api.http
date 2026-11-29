@@ -1,0 +1,32 @@
+### Visual Studio'da istekleri doğrudan bu dosyadan gönderebilirsiniz (Send Request).
+@baseUrl = https://localhost:7150
+@importJobId = 00000000-0000-0000-0000-000000000000
+
+### 1) CSV dosyası yükle (dosya yolu bu .http dosyasına göre)
+POST {{baseUrl}}/api/imports
+Content-Type: multipart/form-data; boundary=----CustomerImportBoundary
+
+------CustomerImportBoundary
+Content-Disposition: form-data; name="file"; filename="ornek-musteriler.csv"
+Content-Type: text/csv
+
+< ../../samples/ornek-musteriler.csv
+------CustomerImportBoundary--
+
+### 2) Yükleme geçmişi
+GET {{baseUrl}}/api/imports?page=1&pageSize=20
+
+### 3) İşlem durumu
+GET {{baseUrl}}/api/imports/{{importJobId}}
+
+### 4) İşlem özeti
+GET {{baseUrl}}/api/imports/{{importJobId}}/summary
+
+### 5) Hatalı kayıtlar (yalnızca mükerrerler)
+GET {{baseUrl}}/api/imports/{{importJobId}}/errors?page=1&pageSize=50&errorType=Duplicate
+
+### 6) Hata raporunu CSV olarak indir
+GET {{baseUrl}}/api/imports/{{importJobId}}/errors/export
+
+### 7) Aktarılan müşteriler
+GET {{baseUrl}}/api/customers?page=1&pageSize=20
