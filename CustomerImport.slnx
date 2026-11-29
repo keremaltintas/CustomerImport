@@ -14,4 +14,10 @@
   <Folder Name="/tests/">
     <Project Path="tests/CustomerImport.Tests/CustomerImport.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/CustomerImport.SampleGenerator/CustomerImport.SampleGenerator.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <File Path="samples/ornek-musteriler.csv" />
+  </Folder>
 </Solution>

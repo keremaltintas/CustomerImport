@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Performans testleri için büyük (ör. 1 milyon satır) örnek CSV dosyası üretir. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>CustomerImport.SampleGenerator</RootNamespace>
+  </PropertyGroup>
+
+</Project>

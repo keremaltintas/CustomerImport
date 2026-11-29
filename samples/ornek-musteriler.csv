@@ -1,0 +1,15 @@
+﻿Customer ID,First Name,Last Name,National ID,Email,Phone,Birth Date,Created Date
+CUST-0001,Ahmet,Yılmaz,10000000146,ahmet.yilmaz@example.com,0532 111 22 33,1985-03-12,2023-06-01 10:15:00
+CUST-0002,Ayşe,Kaya,10000000214,ayse.kaya@example.com,05051112233,22.07.1992,15.02.2024 14:30
+CUST-0003,Mehmet,Demir,10000000382,mehmet.demir@example.com,,1978-11-30,2022-01-20
+CUST-0004,Zeynep,Şahin,12345678901,zeynep.sahin@example.com,05321234567,1990-01-01,2024-03-10
+CUST-0005,Elif,Çelik,10000000528,elif.celik@,05321234567,1995-05-05,2024-03-10
+CUST-0006,,Öztürk,10000000696,ozturk@example.com,05321234567,1988-08-08,2024-03-10
+CUST-0001,Can,Arslan,10000000764,can.arslan@example.com,05321234567,1991-09-09,2024-03-10
+CUST-0008,Şule,Doğan,10000000214,sule.dogan@example.com,05321234567,1993-04-04,2024-03-10
+CUST-0009,Gökhan,Kılıç,10000000900,gokhan.kilic@example.com,05321234567,2030-01-01,2024-03-10
+CUST-0010,İrem,Koç,10000001068,irem.koc@example.com,0612 123 45 67,1999-12-12,2024-03-10
+CUST-0011,"Öykü","Kurt Aslan",10000001136,oyku.kurt@example.com,+90 532 999 88 77,2001-02-03,2025-10-10 08:00:00
+CUST-0012,Ümit,Aydın,10000001204,umit.aydin@example.com,05329998877,2000-01-01,1999-12-31
+CUST-0013,Eksik,Kolonlu
+CUST-0014,Emre,Özdemir,10000001440,emre.ozdemir@example.com,02121234567,1980-06-15,2021-11-11
