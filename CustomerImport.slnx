@@ -5,6 +5,9 @@
     <File Path="global.json" />
     <File Path="README.md" />
     <File Path="docs/ARCHITECTURE.md" />
+    <File Path="docs/API.md" />
+    <File Path="docs/CSV-VE-KURALLAR.md" />
+    <File Path="docs/KURULUM.md" />
     <File Path="docker-compose.yml" />
     <File Path="docker-compose.prod.yml" />
     <File Path=".env.example" />

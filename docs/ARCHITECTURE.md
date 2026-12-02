@@ -1,7 +1,7 @@
 # Mimari Tasarım ve Teknik Tercihler
 
 Bu doküman, **Müşteri Veri Aktarım Sistemi (CustomerImport)** projesinin mimarisini ve alınan teknik kararların
-gerekçelerini kısaca açıklar. Kurulum, API uç noktaları ve yapılandırma ayrıntıları için [README](../README.md)'ye bakınız.
+gerekçelerini kısaca açıklar. Kurulum için [KURULUM.md](KURULUM.md), API için [API.md](API.md), iş kuralları için [CSV-VE-KURALLAR.md](CSV-VE-KURALLAR.md).
 
 ---
 
@@ -119,3 +119,70 @@ testler birbirinden bağımsızdır.
 | Kullanıcılar yapılandırmada | Az sayıda operatör kullanıcısı | `IUserStore` için veritabanı tabanlı uygulama |
 | Dosyalar sırayla işlenir | Mükerrer kontrolünün doğruluğu önceliklidir | Müşteri anahtarına göre bölümlenmiş paralel işleme |
 | Yarıda kesilen iş `Failed` olur, kaldığı yerden devam etmez | Kayıtlar mükerrer kontrolüyle korunduğu için dosya güvenle tekrar yüklenebilir | İşlenen son satırı saklayıp kaldığı yerden devam (checkpoint) |
+
+---
+
+## 7. Veritabanı şeması ve migration'lar
+
+Veritabanı ilk çalıştırmada **EF Core migration'larıyla** otomatik oluşturulur (`CustomerImportDb`).
+Ayrıntılar: [Veritabanı ve migration'lar](#migrationlar).
+
+```
+┌──────────────────────────┐        ┌──────────────────────────┐
+│        ImportJobs        │        │        Customers         │
+├──────────────────────────┤        ├──────────────────────────┤
+│ Id (PK)                  │◄───┐   │ Id (PK)                  │
+│ TransactionNumber (UQ)   │    ├───│ SourceImportJobId (FK)   │
+│ FileName                 │    │   │ CustomerNumber (UQ)      │
+│ StoredFilePath           │    │   │ FirstName                │
+│ FileSizeBytes            │    │   │ LastName                 │
+│ UploadedAt (IX)          │    │   │ NationalId char(11) (UQ) │
+│ Status (IX)              │    │   │ Email (IX)               │
+│ TotalRecords             │    │   │ Phone                    │
+│ ProcessedRecords         │    │   │ BirthDate (date)         │
+│ SuccessfulRecords        │    │   │ RegisteredAt             │
+│ FailedRecords            │    │   │ ImportedAt               │
+│ DuplicateRecords         │    │   └──────────────────────────┘
+│ StartedAt / CompletedAt  │    │
+│ FailureReason            │    │   ┌──────────────────────────┐
+└──────────────────────────┘    │   │       ImportErrors       │
+                                │   ├──────────────────────────┤
+                                │   │ Id (PK)                  │
+                                └───│ ImportJobId (FK, cascade)│
+                                    │ RowNumber                │
+                                    │ ErrorType                │
+                                    │ ErrorMessage             │
+                                    │ CustomerNumber           │
+                                    │ NationalId               │
+                                    │ RawData                  │
+                                    │ CreatedAt                │
+                                    └──────────────────────────┘
+       PK: birincil anahtar · FK: yabancı anahtar · UQ: benzersiz indeks · IX: indeks
+```
+
+- `Customers.CustomerNumber` ve `Customers.NationalId` üzerindeki **benzersiz indeksler**, mükerrer kayda karşı
+  veritabanı seviyesindeki son güvencedir.
+- `ImportErrors(ImportJobId, RowNumber)` ve `ImportErrors(ImportJobId, ErrorType)` indeksleri, hata listesinin
+  milyonlarca satırda da hızlı sayfalanmasını sağlar.
+- Bir `ImportJob` silinirse ona ait hatalar da silinir (cascade); müşteriler ise korunur (restrict).
+
+### Migration'lar
+
+Şema **EF Core migration'larıyla** yönetilir (`src/CustomerImport.Infrastructure/Persistence/Migrations`).
+
+- Uygulama açılışında bekleyen migration'lar **otomatik uygulanır** (`Database:AutoMigrate`).
+- Veritabanı yoksa oluşturulur.
+- Projenin eski bir sürümüyle (migration'sız) oluşturulmuş bir veritabanı varsa tablolar silinmez;
+  ilk migration uygulanmış olarak işaretlenir.
+- SQL Server henüz hazır değilse açılışta 10 kez, 5'er saniye arayla tekrar denenir.
+
+**Model değiştiğinde yeni migration eklemek** (*Package Manager Console*, *Default project*: `CustomerImport.Infrastructure`):
+```powershell
+Add-Migration YeniDegisiklik -StartupProject CustomerImport.Api
+```
+veya terminalden:
+```powershell
+dotnet tool install --global dotnet-ef
+dotnet ef migrations add YeniDegisiklik --project src/CustomerImport.Infrastructure --startup-project src/CustomerImport.Api
+```
+Uygulama bir sonraki açılışta yeni migration'ı kendisi uygular.
