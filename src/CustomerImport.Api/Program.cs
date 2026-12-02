@@ -93,3 +93,8 @@ app.MapControllers();
 
 await app.Services.InitializeDatabaseAsync(app.Configuration);
 await app.RunAsync();
+
+/// <summary>
+/// Integration testlerinin (WebApplicationFactory&lt;Program&gt;) uygulamayı başlatabilmesi için public yapılır.
+/// </summary>
+public partial class Program { }

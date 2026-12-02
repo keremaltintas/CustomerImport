@@ -14,7 +14,20 @@ bir **.NET 9 Web API** projesidir.
 | **Arayüz** | Tarayıcıdan dosya yükleme, canlı ilerleme takibi, hata raporu indirme |
 | **Kurulum** | Visual Studio (F5) veya Docker (`docker compose up`) |
 | **Mimari** | Clean Architecture, OOP, SOLID |
-| **Teknolojiler** | .NET 9, ASP.NET Core Web API, EF Core 9 (migration'lı), SQL Server, SqlBulkCopy, JWT, Swagger, Docker, xUnit |
+| **Teknolojiler** | .NET 9, ASP.NET Core Web API, EF Core 9 (migration'lı), SQL Server, SqlBulkCopy, JWT, Swagger, Docker, xUnit, Testcontainers |
+
+### Teslim edilenler
+
+| # | Teslim kalemi | Nerede? |
+|---|---|---|
+| 1 | Çalışır durumda backend projesi | `src/` (4 katman) · [Kurulum ve çalıştırma](#16-kurulum-ve-çalıştırma) |
+| 2 | Örnek CSV dosyası (en az 10.000 kayıt) | `samples/musteriler-10000.csv` (10.000 kayıt) + senaryo dosyaları · [Örnek veri](#23-örnek-veri-ve-1-milyon-satırlık-test) |
+| 3 | Veritabanı şeması ve migration dosyaları | `src/CustomerImport.Infrastructure/Persistence/Migrations` · [Veritabanı modeli](#7-veritabanı-modeli) |
+| 4 | API endpoint dokümantasyonu | [API uç noktaları](#12-api-uç-noktaları) · Swagger UI (`/swagger`) · `CustomerImport.Api.http` |
+| 5 | Unit ve Integration testleri | `tests/CustomerImport.Tests` (unit) · `tests/CustomerImport.IntegrationTests` (gerçek SQL Server ile) · [Testler](#22-testler) |
+| 6 | Dockerfile ve Docker Compose | `src/CustomerImport.Api/Dockerfile` · `docker-compose.yml` · `docker-compose.prod.yml` |
+| 7 | Kurulum ve çalıştırma adımları | Bu README → [Kurulum ve çalıştırma](#16-kurulum-ve-çalıştırma) |
+| 8 | Mimari tasarım ve teknik tercihler | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (kısa doküman) · ayrıntılar: [Mimari](#3-mimari) |
 
 ---
 
@@ -84,7 +97,8 @@ halinde toplamaktadır. Bu proje:
 | **Docker / docker-compose** | SQL Server + API'yi tek komutla çalıştırma |
 | **Swashbuckle (Swagger UI)** | XML yorumlarından üretilen etkileşimli API dokümanı |
 | **ProblemDetails (RFC 7807)** | Standart, Türkçe açıklamalı hata yanıtları |
-| **xUnit** | Birim ve uçtan uca testler |
+| **xUnit** | Birim (unit) ve entegrasyon (integration) testleri |
+| **WebApplicationFactory + Testcontainers** | Integration testlerinde API'yi bellekte, SQL Server'ı Docker'da çalıştırma |
 
 > Proje ilk olarak .NET 10 hedefliyordu. Visual Studio 2022 .NET 10'u desteklemediği için **.NET 9**'a taşındı.
 > Visual Studio 2026 kullanılırsa `Directory.Build.props` içindeki `net9.0` değeri `net10.0` yapılarak
@@ -93,6 +107,9 @@ halinde toplamaktadır. Bu proje:
 ---
 
 ## 3. Mimari
+
+> Teknik tercihlerin gerekçeleri, değerlendirilen alternatifler ve ölçekleme yolu için kısa doküman:
+> **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**
 
 Proje **Clean Architecture** (Temiz Mimari) yaklaşımıyla 4 katmana ayrılmıştır.
 Temel kural: **bağımlılıklar her zaman içe doğrudur.** İç katmanlar dış katmanları bilmez.
@@ -154,6 +171,8 @@ CustomerImport/
 ├── docker-compose.prod.yml              # Canlı ortam ayarları (docker-compose.yml'nin üzerine)
 ├── .env.example                         # Canlı ortam için örnek gizli değerler
 ├── README.md
+├── docs/
+│   └── ARCHITECTURE.md                  # Mimari tasarım ve teknik tercihler
 │
 ├── src/
 │   ├── CustomerImport.Domain/           # ── ÇEKİRDEK ──
@@ -222,7 +241,8 @@ CustomerImport/
 │       └── Program.cs
 │
 ├── tests/
-│   └── CustomerImport.Tests/            # xUnit testleri
+│   ├── CustomerImport.Tests/            # Birim (unit) testleri — xUnit
+│   └── CustomerImport.IntegrationTests/ # Integration testleri — API + gerçek SQL Server (Testcontainers)
 │
 ├── tools/
 │   ├── CustomerImport.SampleGenerator/  # 1 milyon satırlık test CSV'si üretici
@@ -230,7 +250,9 @@ CustomerImport/
 │   └── performans-testi.ps1             # Uçtan uca performans ölçümü
 │
 └── samples/
-    └── ornek-musteriler.csv             # Geçerli + hatalı + mükerrer örnek kayıtlar
+    ├── ornek-musteriler.csv             # Geçerli + hatalı + mükerrer örnek kayıtlar (14 satır)
+    ├── ornek-musteriler-2.csv           # Veritabanı mükerrer senaryosu (16 satır)
+    └── musteriler-10000.csv             # 10.000 kayıtlık örnek dosya (%5 hatalı/mükerrer)
 ```
 
 ---
@@ -1135,8 +1157,18 @@ işlem, konteynerler arası ağ ve WSL2 disk katmanı nedeniyle biraz daha uzun 
 
 ## 22. Testler
 
-`tests/CustomerImport.Tests` projesi xUnit ile yazılmıştır. Visual Studio'da **Test > Test Explorer > Run All**
-(veya `dotnet test`).
+İki test projesi vardır:
+
+| Proje | Tür | Gereksinim | Çalıştırma |
+|---|---|---|---|
+| `tests/CustomerImport.Tests` | Birim (unit) | Yok | `dotnet test tests/CustomerImport.Tests` |
+| `tests/CustomerImport.IntegrationTests` | Entegrasyon (integration) | Docker Desktop **veya** bir SQL Server | `dotnet test tests/CustomerImport.IntegrationTests` |
+
+Visual Studio'da **Test > Test Explorer > Run All** ikisini birlikte çalıştırır (komut satırında: `dotnet test`).
+
+### 22.1 Birim testleri
+
+`tests/CustomerImport.Tests` projesi xUnit ile yazılmıştır.
 
 | Test sınıfı | Neyi test eder? |
 |---|---|
@@ -1153,6 +1185,31 @@ işlem, konteynerler arası ağ ve WSL2 disk katmanı nedeniyle biraz daha uzun 
 `ImportProcessorTests` gerçek veritabanı yerine **in-memory sahte repository'ler** kullanır
 (`TestHelpers/InMemoryFakes.cs`). Bu, Clean Architecture'ın sağladığı test edilebilirliğin bir örneğidir:
 işleme motoru, veritabanı olmadan test edilebilir.
+
+### 22.2 Integration testleri
+
+`tests/CustomerImport.IntegrationTests` projesi uygulamayı **olduğu gibi** çalıştırır: `WebApplicationFactory`
+ile API bellekte ayağa kalkar (Program.cs, middleware'ler, JWT, arka plan worker'ı, EF Core migration'ları ve
+SqlBulkCopy dahil) ve **gerçek bir SQL Server**'a bağlanır. Sahte (mock) bileşen kullanılmaz.
+
+- SQL Server, **Testcontainers** ile Docker'da otomatik başlatılır (`mcr.microsoft.com/mssql/server:2022-latest`)
+  ve testler bitince silinir. İlk çalıştırmada imaj indirileceği için birkaç dakika sürebilir.
+- Her test **kendi boş veritabanını** oluşturur (migration'larla) ve test sonunda siler; testler birbirini etkilemez.
+- Docker kullanmak istemezseniz mevcut bir SQL Server'ı ortam değişkeniyle verebilirsiniz:
+
+```powershell
+# LocalDB ile (Docker gerekmez)
+$env:CUSTOMERIMPORT_TEST_SQL = "Server=(localdb)\MSSQLLocalDB;Trusted_Connection=True;TrustServerCertificate=True"
+dotnet test tests/CustomerImport.IntegrationTests
+```
+
+| Test sınıfı | Neyi test eder? |
+|---|---|
+| `AuthEndpointsTests` | Doğru/yanlış bilgilerle giriş, token ile `/api/auth/me`, token olmadan `401`, `User` rolünün müşteri verisine erişiminde `403` |
+| `ImportEndpointsTests` | **Uçtan uca akış:** `samples/ornek-musteriler.csv` yükleme (`202` + işlem numarası) → arka plan işleme → `PartiallyCompleted` (5 başarılı · 7 hatalı · 2 mükerrer) → hata satır numaraları, hata türü dağılımı, işlem numarasıyla sorgu, veritabanına yazılan müşteriler, telefon normalizasyonu, CSV hata raporu indirme |
+| | Aynı dosyanın ikinci kez yüklenmesi: 5 kayıt **veritabanında mükerrer** sayılır, hiçbir kayıt eklenmez, iş `Failed` olur |
+| | `.txt` dosyası, zorunlu kolonları eksik dosya ve boş dosya yükleme anında `400` ile reddedilir; işlem oluşturulmaz. Olmayan işlem için `404` |
+| `LargeFileImportTests` | `samples/musteriler-10000.csv` (10.000 kayıt) partiler halinde SqlBulkCopy ile aktarılır; sayaçlar, hata türleri ve veritabanındaki satır sayısı beklenen değerlerle birebir doğrulanır |
 
 ---
 
@@ -1197,6 +1254,28 @@ yüklendiğinde veritabanı mükerrer kontrolünü de gösterir:
 
 **Beklenen sonuç (ilk dosyadan sonra yüklenirse):** `PartiallyCompleted` · Toplam 16 · Başarılı 7 · Hatalı 5 · Mükerrer 4.
 Boş bir veritabanına yüklenirse 14. ve 15. satırlar da aktarılır: Başarılı 9 · Hatalı 5 · Mükerrer 2.
+
+### 10.000 kayıtlık örnek dosya
+`samples/musteriler-10000.csv` — **10.000 kayıt** (≈1 MB). `tools/CustomerImport.SampleGenerator` ile %5 hata oranıyla
+üretilmiştir (03.12.2026 tarihinde: `dotnet run --project tools/CustomerImport.SampleGenerator -c Release -- 10000 samples/musteriler-10000.csv 5`).
+Satırların %5'i bilerek hatalı veya mükerrerdir: geçersiz T.C. kimlik, hatalı e-posta, boş ad, gelecekte doğum tarihi,
+eksik kolon ve dosya içinde tekrar eden müşteri numarası.
+
+**Beklenen sonuç (boş veritabanına yüklendiğinde):**
+
+| Sayaç | Değer |
+|---|---|
+| Durum | `PartiallyCompleted` |
+| Toplam | 10.000 |
+| Başarılı | **9.502** (%95,02) |
+| Hatalı | 419 (347 `Validation` + 72 `Format`) |
+| Mükerrer | 79 (dosya içi) |
+
+Bu değerler `LargeFileImportTests` integration testinde birebir doğrulanır.
+
+> Bu dosyadaki bazı T.C. kimlik numaraları `samples/ornek-musteriler.csv` ile aynıdır (iki dosya da aynı
+> algoritmayla `10000000146`'dan başlar). Önce küçük örnek dosya yüklendiyse bu kayıtlar **veritabanında mükerrer**
+> olarak raporlanır; bu beklenen davranıştır.
 
 ### 1 milyon satırlık dosya üretme
 ```powershell

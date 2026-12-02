@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Integration testleri: API gerçek HTTP pipeline'ı (WebApplicationFactory / TestServer) ve
+    gerçek bir SQL Server veritabanı ile uçtan uca test edilir.
+    SQL Server, Testcontainers ile Docker'da otomatik başlatılır. Docker yoksa
+    CUSTOMERIMPORT_TEST_SQL ortam değişkeniyle mevcut bir SQL Server (ör. LocalDB) verilebilir.
+  -->
+  <PropertyGroup>
+    <RootNamespace>CustomerImport.IntegrationTests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
+    <PackageReference Include="xunit" Version="2.*" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.*">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="9.0.*" />
+    <PackageReference Include="Testcontainers.MsSql" Version="4.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CustomerImport.Api\CustomerImport.Api.csproj" />
+  </ItemGroup>
+
+  <!-- Örnek CSV dosyaları test çıktısına kopyalanır (samples/...) -->
+  <ItemGroup>
+    <None Include="..\..\samples\*.csv" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
